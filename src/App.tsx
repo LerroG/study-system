@@ -2,12 +2,10 @@ import "./App.css";
 
 function App() {
   return (
-    <>
-      <section id="center">
-        <div>Study System</div>
-        <div>Персональная система управления обучением</div>
-      </section>
-    </>
+      <main id="center">
+        <h1>Study System</h1>
+        <p>Персональная система управления обучением</p>
+      </main>
   );
 }
 
