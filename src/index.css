@@ -1,8 +1,9 @@
 :root {
   font-family: system-ui, sans-serif;
   line-height: 1.5;
-  color: #1f2937;
-  background-color: #fff;
+  color-scheme: dark;
+  color: #e8e8e8;
+  background-color: #111;
 }
 
 *,

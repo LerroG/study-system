@@ -1,128 +1,101 @@
-import type { Subject, Course, Module, Lesson } from "../types";
+import type { Course, Lesson, Module, Subject } from "../types";
 
 export const subjects: Subject[] = [
   {
-    id: "testSubject1",
-    title: "testSubject1",
+    id: "mathematics",
+    title: "Математика",
+    description: "Подготовка к поступлению в ТУИТ",
     priority: "high",
     isActive: true,
   },
   {
-    id: "testSubject2",
-    title: "TestSubject2",
-    priority: "high",
+    id: "korean",
+    title: "Корейский язык",
+    description: "Изучение лексики и грамматики",
+    priority: "medium",
     isActive: true,
   },
 ];
 
 export const courses: Course[] = [
+  { id: "entrance-math", subjectId: "mathematics", title: "Вступительная математика" },
+  { id: "korean-basics", subjectId: "korean", title: "Основы корейского языка" },
+  { id: "korean-practice", subjectId: "korean", title: "Разговорная практика" },
+];
+
+const lessonGroups = [
   {
-    id: "testCourse1",
-    subjectId: "testSubject1",
-    title: "testCourse1",
+    module: { id: "algebra", courseId: "entrance-math", title: "Алгебра", order: 0 },
+    titles: ["Дроби", "Степени и корни", "Линейные уравнения", "Квадратные уравнения", "Неравенства"],
+    completedCount: 5,
+    minutesPerLesson: 30,
   },
   {
-    id: "testCourse2",
-    subjectId: "testSubject2",
-    title: "testCourse2",
+    module: { id: "functions", courseId: "entrance-math", title: "Функции", order: 1 },
+    titles: ["Область определения", "Линейная функция", "Квадратичная функция", "Преобразование графиков", "Производная"],
+    completedCount: 3,
+    minutesPerLesson: 30,
   },
   {
-    id: "testCourse3",
-    subjectId: "testSubject2",
-    title: "testCourse3",
+    module: { id: "geometry", courseId: "entrance-math", title: "Геометрия", order: 2 },
+    titles: ["Углы", "Треугольники", "Четырёхугольники", "Окружность", "Площади фигур"],
+    completedCount: 0,
+    minutesPerLesson: 30,
+  },
+  {
+    module: { id: "trigonometry", courseId: "entrance-math", title: "Тригонометрия", order: 3 },
+    titles: ["Радианы", "Единичная окружность", "Синус и косинус", "Тригонометрические формулы", "Тригонометрические уравнения"],
+    completedCount: 0,
+    minutesPerLesson: 30,
+  },
+  {
+    module: { id: "hangul", courseId: "korean-basics", title: "Хангыль", order: 0 },
+    titles: ["Гласные", "Согласные", "Чтение слогов"],
+    completedCount: 2,
+    minutesPerLesson: 20,
+  },
+  {
+    module: { id: "vocabulary", courseId: "korean-basics", title: "Лексика", order: 1 },
+    titles: ["Приветствия", "Числа", "Дни недели"],
+    completedCount: 1,
+    minutesPerLesson: 20,
+  },
+  {
+    module: { id: "grammar", courseId: "korean-basics", title: "Грамматика", order: 2 },
+    titles: ["Порядок слов", "Частицы", "Вежливые окончания"],
+    completedCount: 0,
+    minutesPerLesson: 20,
+  },
+  {
+    module: { id: "introductions", courseId: "korean-practice", title: "Знакомство", order: 0 },
+    titles: ["Как представиться", "Рассказ о себе"],
+    completedCount: 0,
+    minutesPerLesson: 20,
+  },
+  {
+    module: { id: "shopping", courseId: "korean-practice", title: "Покупки", order: 1 },
+    titles: ["В магазине", "Заказ в кафе"],
+    completedCount: 0,
+    minutesPerLesson: 20,
+  },
+  {
+    module: { id: "travel", courseId: "korean-practice", title: "Поездки", order: 2 },
+    titles: ["Как спросить дорогу", "Покупка билета"],
+    completedCount: 0,
+    minutesPerLesson: 20,
   },
 ];
 
-export const modules: Module[] = [
-  {
-    id: "testModule1",
-    courseId: "testCourse1",
-    title: "testModule1",
-    order: 0,
-  },
-  {
-    id: "testModule2",
-    courseId: "testCourse1",
-    title: "testModule2",
-    order: 1,
-  },
-  {
-    id: "testModule3",
-    courseId: "testCourse2",
-    title: "testModule3",
-    order: 0,
-  },
-  {
-    id: "testModule4",
-    courseId: "testCourse2",
-    title: "testModule4",
-    order: 1,
-  },
-];
+export const modules: Module[] = lessonGroups.map(({ module }) => module);
 
-export const lessons: Lesson[] = [
-  {
-    id: "testLesson1",
-    moduleId: "testModule1",
-    title: "testLesson1",
-    order: 0,
-    status: "in_progress",
-    estimatedMinutes: 30,
-  },
-  {
-    id: "testLesson2",
-    moduleId: "testModule1",
-    title: "testLesson2",
-    order: 1,
-    status: "not_started",
-    estimatedMinutes: 30,
-  },
-  {
-    id: "testLesson3",
-    moduleId: "testModule1",
-    title: "testLesson3",
-    order: 2,
-    status: "not_started",
-    estimatedMinutes: 30,
-  },
-  {
-    id: "testLesson4",
-    moduleId: "testModule1",
-    title: "testLesson4",
-    order: 3,
-    status: "not_started",
-    estimatedMinutes: 30,
-  },
-  {
-    id: "testLesson5",
-    moduleId: "testModule1",
-    title: "testLesson5",
-    order: 4,
-    status: "not_started",
-    estimatedMinutes: 30,
-  },
-  {
-    id: "testLesson6",
-    moduleId: "testModule1",
-    title: "testLesson6",
-    order: 5,
-    status: "not_started",
-    estimatedMinutes: 30,
-  },
-  {
-    id: "testLesson7",
-    moduleId: "testModule1",
-    title: "testLesson7",
-    order: 6,
-    status: "not_started",
-    estimatedMinutes: 30,
-  },
-  {
-    id: "testLesson8",
-    moduleId: "testModule1",
-    title: "testLesson8",
-    order: 7,
-    status: "not_started",
-    estimatedMinutes: 30,
-  },
-];
+export const lessons = lessonGroups.flatMap<Lesson>(
+  ({ module, titles, completedCount, minutesPerLesson }) =>
+    titles.map((title, order) => ({
+      id: `${module.id}-${order + 1}`,
+      moduleId: module.id,
+      title,
+      order,
+      estimatedMinutes: minutesPerLesson,
+      status: order < completedCount ? "completed" : "not_started",
+    })),
+);

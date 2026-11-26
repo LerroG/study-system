@@ -10,6 +10,12 @@ export interface Subject {
   isActive: boolean;
 }
 
+export interface SubjectFormData {
+  title: string;
+  description: string;
+  priority: Priority;
+}
+
 export interface Course {
   id: string;
   subjectId: string;
@@ -32,4 +38,13 @@ export interface Lesson {
   order: number;
   estimatedMinutes: number;
   status: LessonStatus;
+}
+
+export interface SubjectStatistics {
+  courseCount: number;
+  moduleCount: number;
+  lessonCount: number;
+  completedLessonCount: number;
+  progress: number;
+  estimatedMinutes: number;
 }
