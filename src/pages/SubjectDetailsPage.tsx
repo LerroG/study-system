@@ -1,15 +1,18 @@
 import { Link, useParams } from "react-router";
-import SubjectCard from "../components/SubjectCard";
-import { courses, lessons, modules } from "../data/mockData";
-import type { Subject } from "../types";
+import type { Dispatch, SetStateAction } from "react";
+import CourseList from "../components/courses/CourseList";
+import SubjectCard from "../components/subjects/SubjectCard";
+import type { EducationData } from "../types";
 import { getSubjectCourses, getSubjectStatistics } from "../utils/education";
 
 interface SubjectDetailsPageProps {
-  subjects: readonly Subject[];
+  data: EducationData;
+  setData: Dispatch<SetStateAction<EducationData>>;
 }
 
-function SubjectDetailsPage({ subjects }: SubjectDetailsPageProps) {
+function SubjectDetailsPage({ data, setData }: SubjectDetailsPageProps) {
   const { subjectId } = useParams();
+  const { subjects, courses, modules, lessons } = data;
   const subject = subjects.find((item) => item.id === subjectId);
   const backLink = <Link className="page-link" to="/subjects">← К направлениям</Link>;
 
@@ -31,21 +34,7 @@ function SubjectDetailsPage({ subjects }: SubjectDetailsPageProps) {
         subject={subject}
         statistics={getSubjectStatistics(subjectCourses, modules, lessons)}
       />
-      <section className="page-panel page-flow" aria-labelledby="courses-heading">
-        <h3 id="courses-heading">Учебные программы</h3>
-        {subjectCourses.length === 0 ? (
-          <p className="subject-list__empty">Нет учебных программ</p>
-        ) : (
-          <ul className="course-list" role="list">
-            {subjectCourses.map((course) => (
-              <li key={course.id}>
-                <strong>{course.title}</strong>
-                {course.description && <p>{course.description}</p>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <CourseList key={subject.id} subjectId={subject.id} data={data} setData={setData} />
     </div>
   );
 }

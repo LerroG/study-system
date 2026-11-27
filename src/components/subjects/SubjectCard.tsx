@@ -1,6 +1,6 @@
 import { Link } from "react-router";
-import type { Subject, SubjectStatistics } from "../types";
-import { formatProgress, subjectPriorityLabels } from "../utils/education";
+import type { Subject, SubjectStatistics } from "../../types";
+import { formatProgress, subjectPriorityLabels } from "../../utils/education";
 
 export interface SubjectCardActions {
   onEdit: (subjectId: Subject["id"]) => void;
@@ -77,7 +77,7 @@ function SubjectCard({ subject, statistics, actions }: SubjectCardProps) {
         <span>
           Завершено {completedLessonCount} из {lessonCount}
         </span>
-        <span>{estimatedMinutes} мин всего</span>
+        <span>Запланировано {estimatedMinutes} мин</span>
       </div>
 
       {actions && <footer className="subject-card__actions">

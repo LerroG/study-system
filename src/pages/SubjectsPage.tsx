@@ -1,19 +1,19 @@
 import { useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
-import SubjectForm from "../components/SubjectForm";
-import SubjectList from "../components/SubjectList";
-import { courses, lessons, modules } from "../data/mockData";
-import type { Subject, SubjectFormData, SubjectStatistics } from "../types";
+import SubjectForm from "../components/subjects/SubjectForm";
+import SubjectList from "../components/subjects/SubjectList";
+import type { EducationData, Subject, SubjectFormData, SubjectStatistics } from "../types";
 import { getSubjectCourses, getSubjectStatistics } from "../utils/education";
 
 type OpenSubjectForm = { mode: "create" } | { mode: "edit"; subjectId: Subject["id"] };
 
 interface SubjectsPageProps {
-  subjects: Subject[];
-  setSubjects: Dispatch<SetStateAction<Subject[]>>;
+  data: EducationData;
+  setData: Dispatch<SetStateAction<EducationData>>;
 }
 
-function SubjectsPage({ subjects, setSubjects }: SubjectsPageProps) {
+function SubjectsPage({ data, setData }: SubjectsPageProps) {
+  const { subjects, courses, modules, lessons } = data;
   const [form, setForm] = useState<OpenSubjectForm | null>(null);
   const editingSubject = form?.mode === "edit"
     ? subjects.find((subject) => subject.id === form.subjectId)
@@ -28,14 +28,15 @@ function SubjectsPage({ subjects, setSubjects }: SubjectsPageProps) {
 
   function handleCreateSubject(data: SubjectFormData) {
     const subject: Subject = { ...data, id: crypto.randomUUID(), isActive: true };
-    setSubjects((current) => [...current, subject]);
+    setData((current) => ({ ...current, subjects: [...current.subjects, subject] }));
     setForm(null);
   }
 
   function handleUpdateSubject(subjectId: Subject["id"], data: SubjectFormData) {
-    setSubjects((current) => current.map((subject) => (
-      subject.id === subjectId ? { ...subject, ...data } : subject
-    )));
+    setData((current) => ({
+      ...current,
+      subjects: current.subjects.map((subject) => subject.id === subjectId ? { ...subject, ...data } : subject),
+    }));
     setForm(null);
   }
 
@@ -50,14 +51,17 @@ function SubjectsPage({ subjects, setSubjects }: SubjectsPageProps) {
 
     if (!window.confirm(`Удалить направление «${subject.title}»?`)) return;
 
-    setSubjects((current) => current.filter((item) => item.id !== subjectId));
+    setData((current) => current.courses.some((course) => course.subjectId === subjectId)
+      ? current
+      : { ...current, subjects: current.subjects.filter((item) => item.id !== subjectId) });
     if (form?.mode === "edit" && form.subjectId === subjectId) setForm(null);
   }
 
   function handleToggleSubject(subjectId: Subject["id"]) {
-    setSubjects((current) => current.map((subject) => (
-      subject.id === subjectId ? { ...subject, isActive: !subject.isActive } : subject
-    )));
+    setData((current) => ({
+      ...current,
+      subjects: current.subjects.map((subject) => subject.id === subjectId ? { ...subject, isActive: !subject.isActive } : subject),
+    }));
   }
 
   return (

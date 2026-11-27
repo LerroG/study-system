@@ -1,9 +1,15 @@
-import type { Course, Lesson, Module, Priority, Subject, SubjectStatistics } from "../types";
+import type { Course, CourseStatistics, Lesson, LessonStatistics, LessonStatus, Module, Priority, Subject, SubjectStatistics } from "../types";
 
 export const subjectPriorityLabels: Record<Priority, string> = {
   low: "Низкий",
   medium: "Средний",
   high: "Высокий",
+};
+
+export const lessonStatusLabels: Record<LessonStatus, string> = {
+  not_started: "Не начат",
+  in_progress: "В процессе",
+  completed: "Завершён",
 };
 
 const progressFormatter = new Intl.NumberFormat("ru", { maximumFractionDigits: 1 });
@@ -40,20 +46,30 @@ export function getCompletedLessonCount(lessons: readonly Lesson[]): number {
   return lessons.filter((lesson) => lesson.status === "completed").length;
 }
 
+export function getLessonStatistics(lessons: readonly Lesson[]): LessonStatistics {
+  return {
+    lessonCount: lessons.length,
+    completedLessonCount: getCompletedLessonCount(lessons),
+    progress: getSubjectProgress(lessons),
+    estimatedMinutes: getSubjectEstimatedMinutes(lessons),
+  };
+}
+
+export function getCourseStatistics(modules: readonly Module[], lessons: readonly Lesson[]): CourseStatistics {
+  return {
+    moduleCount: modules.length,
+    ...getLessonStatistics(getSubjectLessons(modules, lessons)),
+  };
+}
+
 export function getSubjectStatistics(
   subjectCourses: readonly Course[],
   modules: readonly Module[],
   lessons: readonly Lesson[],
 ): SubjectStatistics {
   const subjectModules = getSubjectModules(subjectCourses, modules);
-  const subjectLessons = getSubjectLessons(subjectModules, lessons);
-
   return {
     courseCount: subjectCourses.length,
-    moduleCount: subjectModules.length,
-    lessonCount: subjectLessons.length,
-    completedLessonCount: getCompletedLessonCount(subjectLessons),
-    progress: getSubjectProgress(subjectLessons),
-    estimatedMinutes: getSubjectEstimatedMinutes(subjectLessons),
+    ...getCourseStatistics(subjectModules, lessons),
   };
 }

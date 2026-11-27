@@ -1,5 +1,5 @@
 
-import type { Subject, SubjectStatistics } from "../types";
+import type { Subject, SubjectStatistics } from "../../types";
 import SubjectCard from "./SubjectCard";
 import type { SubjectCardActions } from "./SubjectCard";
 

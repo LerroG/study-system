@@ -1,13 +1,13 @@
-import { courses, lessons } from "../data/mockData";
-import type { Subject } from "../types";
-import { formatProgress, getCompletedLessonCount, getSubjectProgress } from "../utils/education";
+import type { EducationData } from "../types";
+import { formatProgress, getLessonStatistics } from "../utils/education";
 
 interface DashboardProps {
-  subjects: readonly Subject[];
+  data: EducationData;
 }
 
-function Dashboard({ subjects }: DashboardProps) {
+function Dashboard({ data: { subjects, courses, lessons } }: DashboardProps) {
   const activeSubjectCount = subjects.filter((subject) => subject.isActive).length;
+  const { completedLessonCount, estimatedMinutes, lessonCount, progress } = getLessonStatistics(lessons);
 
   return (
     <section className="page-panel dashboard" aria-labelledby="dashboard-heading">
@@ -16,9 +16,10 @@ function Dashboard({ subjects }: DashboardProps) {
         <div><dt>Всего направлений</dt><dd>{subjects.length}</dd></div>
         <div><dt>Активных направлений</dt><dd>{activeSubjectCount}</dd></div>
         <div><dt>Учебных программ</dt><dd>{courses.length}</dd></div>
-        <div><dt>Всего уроков</dt><dd>{lessons.length}</dd></div>
-        <div><dt>Завершено уроков</dt><dd>{getCompletedLessonCount(lessons)}</dd></div>
-        <div><dt>Общий прогресс</dt><dd>{formatProgress(getSubjectProgress(lessons))}</dd></div>
+        <div><dt>Всего уроков</dt><dd>{lessonCount}</dd></div>
+        <div><dt>Завершено уроков</dt><dd>{completedLessonCount}</dd></div>
+        <div><dt>Общий прогресс</dt><dd>{formatProgress(progress)}</dd></div>
+        <div><dt>Запланировано</dt><dd>{estimatedMinutes} мин</dd></div>
       </dl>
       <section className="dashboard__plan" aria-labelledby="plan-heading">
         <span className="dashboard__calendar" aria-hidden="true" />

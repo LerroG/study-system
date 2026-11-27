@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import type { Priority, Subject, SubjectFormData } from "../types";
-import { subjectPriorityLabels } from "../utils/education";
+import type { Priority, Subject, SubjectFormData } from "../../types";
+import { subjectPriorityLabels } from "../../utils/education";
 
 interface SubjectFormProps {
   subject?: Subject;

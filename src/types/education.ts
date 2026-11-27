@@ -40,11 +40,34 @@ export interface Lesson {
   status: LessonStatus;
 }
 
-export interface SubjectStatistics {
-  courseCount: number;
-  moduleCount: number;
+export interface CourseFormData {
+  title: string;
+  description: string;
+}
+
+export interface LessonFormData extends CourseFormData {
+  estimatedMinutes: number;
+  status: LessonStatus;
+}
+
+export interface EducationData {
+  subjects: Subject[];
+  courses: Course[];
+  modules: Module[];
+  lessons: Lesson[];
+}
+
+export interface LessonStatistics {
   lessonCount: number;
   completedLessonCount: number;
   progress: number;
   estimatedMinutes: number;
+}
+
+export interface CourseStatistics extends LessonStatistics {
+  moduleCount: number;
+}
+
+export interface SubjectStatistics extends CourseStatistics {
+  courseCount: number;
 }
