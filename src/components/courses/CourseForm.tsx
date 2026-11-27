@@ -3,7 +3,7 @@ import TitleForm from "../TitleForm";
 
 interface CourseFormProps {
   course?: Course;
-  onSave: (data: CourseFormData) => void;
+  onSave: (data: CourseFormData) => string | void;
   onCancel: () => void;
 }
 

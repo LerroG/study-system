@@ -1,19 +1,21 @@
 import { useState } from "react";
-import type { Dispatch, SetStateAction } from "react";
 import SubjectForm from "../components/subjects/SubjectForm";
 import SubjectList from "../components/subjects/SubjectList";
-import type { EducationData, Subject, SubjectFormData, SubjectStatistics } from "../types";
+import { getSubjectDeletionError, useEducationStore } from "../stores/educationStore";
+import type { Subject, SubjectFormData, SubjectStatistics } from "../types";
 import { getSubjectCourses, getSubjectStatistics } from "../utils/education";
 
 type OpenSubjectForm = { mode: "create" } | { mode: "edit"; subjectId: Subject["id"] };
 
-interface SubjectsPageProps {
-  data: EducationData;
-  setData: Dispatch<SetStateAction<EducationData>>;
-}
-
-function SubjectsPage({ data, setData }: SubjectsPageProps) {
-  const { subjects, courses, modules, lessons } = data;
+function SubjectsPage() {
+  const subjects = useEducationStore((state) => state.subjects);
+  const courses = useEducationStore((state) => state.courses);
+  const modules = useEducationStore((state) => state.modules);
+  const lessons = useEducationStore((state) => state.lessons);
+  const createSubject = useEducationStore((state) => state.createSubject);
+  const updateSubject = useEducationStore((state) => state.updateSubject);
+  const deleteSubject = useEducationStore((state) => state.deleteSubject);
+  const toggleSubjectActive = useEducationStore((state) => state.toggleSubjectActive);
   const [form, setForm] = useState<OpenSubjectForm | null>(null);
   const editingSubject = form?.mode === "edit"
     ? subjects.find((subject) => subject.id === form.subjectId)
@@ -26,17 +28,9 @@ function SubjectsPage({ data, setData }: SubjectsPageProps) {
     }),
   );
 
-  function handleCreateSubject(data: SubjectFormData) {
-    const subject: Subject = { ...data, id: crypto.randomUUID(), isActive: true };
-    setData((current) => ({ ...current, subjects: [...current.subjects, subject] }));
-    setForm(null);
-  }
-
-  function handleUpdateSubject(subjectId: Subject["id"], data: SubjectFormData) {
-    setData((current) => ({
-      ...current,
-      subjects: current.subjects.map((subject) => subject.id === subjectId ? { ...subject, ...data } : subject),
-    }));
+  function handleSave(values: SubjectFormData) {
+    const result = form?.mode === "edit" ? updateSubject(form.subjectId, values) : createSubject(values);
+    if (result.ok === false) return result.error;
     setForm(null);
   }
 
@@ -44,24 +38,25 @@ function SubjectsPage({ data, setData }: SubjectsPageProps) {
     const subject = subjects.find((item) => item.id === subjectId);
     if (!subject) return;
 
-    if (getSubjectCourses(subjectId, courses).length > 0) {
-      window.alert(`Нельзя удалить направление «${subject.title}»: у него есть учебные программы.`);
+    const error = getSubjectDeletionError(subject, courses);
+    if (error) {
+      window.alert(error);
       return;
     }
 
     if (!window.confirm(`Удалить направление «${subject.title}»?`)) return;
 
-    setData((current) => current.courses.some((course) => course.subjectId === subjectId)
-      ? current
-      : { ...current, subjects: current.subjects.filter((item) => item.id !== subjectId) });
+    const result = deleteSubject(subjectId);
+    if (result.ok === false) {
+      window.alert(result.error);
+      return;
+    }
     if (form?.mode === "edit" && form.subjectId === subjectId) setForm(null);
   }
 
   function handleToggleSubject(subjectId: Subject["id"]) {
-    setData((current) => ({
-      ...current,
-      subjects: current.subjects.map((subject) => subject.id === subjectId ? { ...subject, isActive: !subject.isActive } : subject),
-    }));
+    const result = toggleSubjectActive(subjectId);
+    if (result.ok === false) window.alert(result.error);
   }
 
   return (
@@ -77,13 +72,11 @@ function SubjectsPage({ data, setData }: SubjectsPageProps) {
           Добавить
         </button>
       </header>
-      {form && (
+      {(form?.mode === "create" || editingSubject) && (
         <SubjectForm
           key={editingSubject?.id ?? "create"}
           subject={editingSubject}
-          onSubmit={editingSubject
-            ? (data) => handleUpdateSubject(editingSubject.id, data)
-            : handleCreateSubject}
+          onSubmit={handleSave}
           onCancel={() => setForm(null)}
         />
       )}

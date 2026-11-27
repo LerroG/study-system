@@ -1,19 +1,16 @@
-import type { Dispatch, SetStateAction } from "react";
 import { Link, useParams } from "react-router";
 import CourseCard from "../components/courses/CourseCard";
 import ModuleList from "../components/modules/ModuleList";
-import type { EducationData } from "../types";
+import { useEducationStore } from "../stores/educationStore";
 import { getCourseStatistics } from "../utils/education";
+import { getOrderedItems } from "../utils/order";
 
-interface CourseDetailsPageProps {
-  data: EducationData;
-  setData: Dispatch<SetStateAction<EducationData>>;
-}
-
-function CourseDetailsPage({ data, setData }: CourseDetailsPageProps) {
+function CourseDetailsPage() {
   const { subjectId, courseId } = useParams();
-  const subject = data.subjects.find((item) => item.id === subjectId);
-  const course = data.courses.find((item) => item.id === courseId && item.subjectId === subjectId);
+  const subject = useEducationStore((state) => state.subjects.find((item) => item.id === subjectId));
+  const course = useEducationStore((state) => state.courses.find((item) => item.id === courseId && item.subjectId === subjectId));
+  const modules = useEducationStore((state) => state.modules);
+  const lessons = useEducationStore((state) => state.lessons);
   const subjectPath = subject && `/subjects/${encodeURIComponent(subject.id)}`;
 
   if (!subject || !course) {
@@ -27,7 +24,7 @@ function CourseDetailsPage({ data, setData }: CourseDetailsPageProps) {
     );
   }
 
-  const courseModules = data.modules.filter((module) => module.courseId === course.id);
+  const courseModules = getOrderedItems(modules, (module) => module.courseId === course.id);
 
   return (
     <div className="page-flow">
@@ -38,8 +35,8 @@ function CourseDetailsPage({ data, setData }: CourseDetailsPageProps) {
         <span aria-hidden="true">/</span>
         <span aria-current="page">Учебная программа</span>
       </nav>
-      <CourseCard course={course} statistics={getCourseStatistics(courseModules, data.lessons)} />
-      <ModuleList key={course.id} courseId={course.id} data={data} setData={setData} />
+      <CourseCard course={course} statistics={getCourseStatistics(courseModules, lessons)} />
+      <ModuleList key={course.id} courseId={course.id} modules={courseModules} />
     </div>
   );
 }

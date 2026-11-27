@@ -4,7 +4,7 @@ import TitleForm from "../TitleForm";
 
 interface LessonFormProps {
   lesson?: Lesson;
-  onSave: (data: LessonFormData) => void;
+  onSave: (data: LessonFormData) => string | void;
   onCancel: () => void;
 }
 
@@ -20,7 +20,7 @@ function LessonForm({ lesson, onSave, onCancel }: LessonFormProps) {
       return "Выберите статус урока";
     }
 
-    onSave({ ...text, estimatedMinutes, status: status as LessonStatus });
+    return onSave({ ...text, estimatedMinutes, status: status as LessonStatus });
   }
 
   return (

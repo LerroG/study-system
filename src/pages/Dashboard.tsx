@@ -1,11 +1,10 @@
-import type { EducationData } from "../types";
+import { useEducationStore } from "../stores/educationStore";
 import { formatProgress, getLessonStatistics } from "../utils/education";
 
-interface DashboardProps {
-  data: EducationData;
-}
-
-function Dashboard({ data: { subjects, courses, lessons } }: DashboardProps) {
+function Dashboard() {
+  const subjects = useEducationStore((state) => state.subjects);
+  const courseCount = useEducationStore((state) => state.courses.length);
+  const lessons = useEducationStore((state) => state.lessons);
   const activeSubjectCount = subjects.filter((subject) => subject.isActive).length;
   const { completedLessonCount, estimatedMinutes, lessonCount, progress } = getLessonStatistics(lessons);
 
@@ -15,7 +14,7 @@ function Dashboard({ data: { subjects, courses, lessons } }: DashboardProps) {
       <dl className="dashboard__metrics">
         <div><dt>Всего направлений</dt><dd>{subjects.length}</dd></div>
         <div><dt>Активных направлений</dt><dd>{activeSubjectCount}</dd></div>
-        <div><dt>Учебных программ</dt><dd>{courses.length}</dd></div>
+        <div><dt>Учебных программ</dt><dd>{courseCount}</dd></div>
         <div><dt>Всего уроков</dt><dd>{lessonCount}</dd></div>
         <div><dt>Завершено уроков</dt><dd>{completedLessonCount}</dd></div>
         <div><dt>Общий прогресс</dt><dd>{formatProgress(progress)}</dd></div>

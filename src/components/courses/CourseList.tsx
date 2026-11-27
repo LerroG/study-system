@@ -1,46 +1,43 @@
 import { useState } from "react";
-import type { Dispatch, SetStateAction } from "react";
-import type { Course, CourseFormData, EducationData } from "../../types";
-import { getCourseStatistics, getSubjectCourses } from "../../utils/education";
+import { getCourseDeletionError, useEducationStore } from "../../stores/educationStore";
+import type { Course, CourseFormData } from "../../types";
+import { getCourseStatistics } from "../../utils/education";
 import CourseCard from "./CourseCard";
 import CourseForm from "./CourseForm";
 
 interface CourseListProps {
   subjectId: string;
-  data: EducationData;
-  setData: Dispatch<SetStateAction<EducationData>>;
+  courses: Course[];
 }
 
-function CourseList({ subjectId, data, setData }: CourseListProps) {
+function CourseList({ subjectId, courses }: CourseListProps) {
+  const modules = useEducationStore((state) => state.modules);
+  const lessons = useEducationStore((state) => state.lessons);
+  const createCourse = useEducationStore((state) => state.createCourse);
+  const updateCourse = useEducationStore((state) => state.updateCourse);
+  const deleteCourse = useEducationStore((state) => state.deleteCourse);
   const [form, setForm] = useState<"create" | { id: string } | null>(null);
-  const courses = getSubjectCourses(subjectId, data.courses);
   const editingCourse = form && form !== "create" ? courses.find((course) => course.id === form.id) : undefined;
 
   function handleSave(values: CourseFormData) {
-    if (editingCourse) {
-      setData((current) => ({
-        ...current,
-        courses: current.courses.map((course) => course.id === editingCourse.id ? { ...course, ...values } : course),
-      }));
-    } else {
-      const course: Course = { ...values, id: crypto.randomUUID(), subjectId };
-      setData((current) => current.subjects.some((subject) => subject.id === subjectId)
-        ? { ...current, courses: [...current.courses, course] }
-        : current);
-    }
+    const result = form && form !== "create" ? updateCourse(form.id, values) : createCourse(subjectId, values);
+    if (result.ok === false) return result.error;
     setForm(null);
   }
 
   function handleDelete(course: Course) {
-    if (data.modules.some((module) => module.courseId === course.id)) {
-      window.alert(`Нельзя удалить программу «${course.title}»: в ней есть блоки.`);
+    const error = getCourseDeletionError(course, modules);
+    if (error) {
+      window.alert(error);
       return;
     }
     if (!window.confirm(`Удалить программу «${course.title}»?`)) return;
 
-    setData((current) => current.modules.some((module) => module.courseId === course.id)
-      ? current
-      : { ...current, courses: current.courses.filter((item) => item.id !== course.id) });
+    const result = deleteCourse(course.id);
+    if (result.ok === false) {
+      window.alert(result.error);
+      return;
+    }
     if (editingCourse?.id === course.id) setForm(null);
   }
 
@@ -52,7 +49,7 @@ function CourseList({ subjectId, data, setData }: CourseListProps) {
           <span className="subject-button__plus" aria-hidden="true">+</span> Добавить программу
         </button>
       </header>
-      {form && <CourseForm key={editingCourse?.id ?? "create"} course={editingCourse}
+      {(form === "create" || editingCourse) && <CourseForm key={editingCourse?.id ?? "create"} course={editingCourse}
         onSave={handleSave} onCancel={() => setForm(null)} />}
       {courses.length === 0 ? (
         <p className="subject-list__empty">Нет учебных программ</p>
@@ -61,7 +58,7 @@ function CourseList({ subjectId, data, setData }: CourseListProps) {
           {courses.map((course) => (
             <li key={course.id}>
               <CourseCard course={course}
-                statistics={getCourseStatistics(data.modules.filter((module) => module.courseId === course.id), data.lessons)}
+                statistics={getCourseStatistics(modules.filter((module) => module.courseId === course.id), lessons)}
                 actions={{ onEdit: () => setForm({ id: course.id }), onDelete: () => handleDelete(course) }} />
             </li>
           ))}

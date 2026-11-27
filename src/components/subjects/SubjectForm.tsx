@@ -5,13 +5,14 @@ import { subjectPriorityLabels } from "../../utils/education";
 
 interface SubjectFormProps {
   subject?: Subject;
-  onSubmit: (data: SubjectFormData) => void;
+  onSubmit: (data: SubjectFormData) => string | void;
   onCancel: () => void;
 }
 
 function SubjectForm({ subject, onSubmit, onCancel }: SubjectFormProps) {
   const headingId = useId();
   const titleErrorId = useId();
+  const saveErrorId = useId();
   const titleInput = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<SubjectFormData>({
     title: subject?.title ?? "",
@@ -19,6 +20,7 @@ function SubjectForm({ subject, onSubmit, onCancel }: SubjectFormProps) {
     priority: subject?.priority ?? "medium",
   });
   const [titleInvalid, setTitleInvalid] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -30,11 +32,13 @@ function SubjectForm({ subject, onSubmit, onCancel }: SubjectFormProps) {
       return;
     }
 
-    onSubmit({ ...data, title, description: data.description.trim() });
+    const error = onSubmit({ ...data, title, description: data.description.trim() });
+    if (error) setSaveError(error);
   }
 
   return (
-    <form className="subject-form" aria-labelledby={headingId} noValidate onSubmit={handleSubmit}>
+    <form className="subject-form" aria-labelledby={headingId} aria-describedby={saveError ? saveErrorId : undefined}
+      noValidate onSubmit={handleSubmit} onChange={() => setSaveError("")}>
       <h3 id={headingId}>{subject ? "Редактирование направления" : "Новое направление"}</h3>
 
       <label className="subject-form__field">
@@ -75,6 +79,7 @@ function SubjectForm({ subject, onSubmit, onCancel }: SubjectFormProps) {
         </select>
       </label>
 
+      {saveError && <p className="subject-form__error" id={saveErrorId} role="alert">{saveError}</p>}
       <div className="subject-form__actions">
         <button className="subject-button subject-button--primary" type="submit">Сохранить</button>
         <button className="subject-button" type="button" onClick={onCancel}>Отмена</button>

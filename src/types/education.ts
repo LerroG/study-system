@@ -50,13 +50,6 @@ export interface LessonFormData extends CourseFormData {
   status: LessonStatus;
 }
 
-export interface EducationData {
-  subjects: Subject[];
-  courses: Course[];
-  modules: Module[];
-  lessons: Lesson[];
-}
-
 export interface LessonStatistics {
   lessonCount: number;
   completedLessonCount: number;

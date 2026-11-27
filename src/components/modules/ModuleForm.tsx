@@ -3,7 +3,7 @@ import TitleForm from "../TitleForm";
 
 interface ModuleFormProps {
   module?: Module;
-  onSave: (title: string) => void;
+  onSave: (title: string) => string | void;
   onCancel: () => void;
 }
 

@@ -32,12 +32,6 @@ export function getSubjectLessons(modules: readonly Module[], lessons: readonly 
   return lessons.filter((lesson) => moduleIds.has(lesson.moduleId));
 }
 
-export function getSubjectProgress(lessons: readonly Lesson[]): number {
-  if (lessons.length === 0) return 0;
-
-  return (getCompletedLessonCount(lessons) * 100) / lessons.length;
-}
-
 export function getSubjectEstimatedMinutes(lessons: readonly Lesson[]): number {
   return lessons.reduce((total, lesson) => total + lesson.estimatedMinutes, 0);
 }
@@ -47,10 +41,13 @@ export function getCompletedLessonCount(lessons: readonly Lesson[]): number {
 }
 
 export function getLessonStatistics(lessons: readonly Lesson[]): LessonStatistics {
+  const lessonCount = lessons.length;
+  const completedLessonCount = getCompletedLessonCount(lessons);
+
   return {
-    lessonCount: lessons.length,
-    completedLessonCount: getCompletedLessonCount(lessons),
-    progress: getSubjectProgress(lessons),
+    lessonCount,
+    completedLessonCount,
+    progress: lessonCount === 0 ? 0 : (completedLessonCount * 100) / lessonCount,
     estimatedMinutes: getSubjectEstimatedMinutes(lessons),
   };
 }

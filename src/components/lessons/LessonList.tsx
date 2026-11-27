@@ -1,44 +1,48 @@
 import { useState } from "react";
-import type { Dispatch, SetStateAction } from "react";
-import type { EducationData, Lesson, LessonFormData } from "../../types";
-import { appendOrderedItem, moveOrderedItem, removeOrderedItem } from "../../utils/order";
+import { useEducationStore } from "../../stores/educationStore";
+import type { Lesson, LessonFormData, LessonStatus } from "../../types";
+import type { MoveDirection } from "../../utils/order";
 import LessonCard from "./LessonCard";
 import LessonForm from "./LessonForm";
 
 interface LessonListProps {
   moduleId: string;
   lessons: Lesson[];
-  setData: Dispatch<SetStateAction<EducationData>>;
 }
 
-function LessonList({ moduleId, lessons, setData }: LessonListProps) {
+function LessonList({ moduleId, lessons }: LessonListProps) {
+  const createLesson = useEducationStore((state) => state.createLesson);
+  const updateLesson = useEducationStore((state) => state.updateLesson);
+  const deleteLesson = useEducationStore((state) => state.deleteLesson);
+  const moveLesson = useEducationStore((state) => state.moveLesson);
+  const updateLessonStatus = useEducationStore((state) => state.updateLessonStatus);
   const [form, setForm] = useState<"create" | { id: string } | null>(null);
-  const editingLesson = form && form !== "create" ? lessons.find((lesson) => lesson.id === form.id) : undefined;
-  const belongsToModule = (lesson: Lesson) => lesson.moduleId === moduleId;
-
-  function updateLesson(id: string, patch: Partial<LessonFormData>) {
-    setData((current) => ({
-      ...current,
-      lessons: current.lessons.map((lesson) => lesson.id === id && belongsToModule(lesson) ? { ...lesson, ...patch } : lesson),
-    }));
-  }
+  const editingLessonId = form && form !== "create" ? form.id : undefined;
 
   function handleSave(values: LessonFormData) {
-    if (editingLesson) {
-      updateLesson(editingLesson.id, values);
-    } else {
-      const id = crypto.randomUUID();
-      setData((current) => current.modules.some((module) => module.id === moduleId)
-        ? { ...current, lessons: appendOrderedItem(current.lessons, belongsToModule, (order) => ({ ...values, id, moduleId, order })) }
-        : current);
-    }
+    const result = editingLessonId ? updateLesson(editingLessonId, values) : createLesson(moduleId, values);
+    if (result.ok === false) return result.error;
     setForm(null);
   }
 
   function handleDelete(lesson: Lesson) {
     if (!window.confirm(`Удалить урок «${lesson.title}»?`)) return;
-    setData((current) => ({ ...current, lessons: removeOrderedItem(current.lessons, belongsToModule, lesson.id) }));
-    if (editingLesson?.id === lesson.id) setForm(null);
+    const result = deleteLesson(lesson.id);
+    if (result.ok === false) {
+      window.alert(result.error);
+      return;
+    }
+    if (editingLessonId === lesson.id) setForm(null);
+  }
+
+  function handleMove(id: Lesson["id"], direction: MoveDirection) {
+    const result = moveLesson(id, direction);
+    if (result.ok === false) window.alert(result.error);
+  }
+
+  function handleStatusChange(id: Lesson["id"], status: LessonStatus) {
+    const result = updateLessonStatus(id, status);
+    if (result.ok === false) window.alert(result.error);
   }
 
   return (
@@ -50,13 +54,11 @@ function LessonList({ moduleId, lessons, setData }: LessonListProps) {
           {lessons.map((lesson, index) => (
             <li key={lesson.id}>
               <LessonCard lesson={lesson} index={index} count={lessons.length}
-                onMove={(direction) => setData((current) => ({
-                  ...current, lessons: moveOrderedItem(current.lessons, belongsToModule, lesson.id, direction),
-                }))}
-                onStatusChange={(status) => updateLesson(lesson.id, { status })}
+                onMove={(direction) => handleMove(lesson.id, direction)}
+                onStatusChange={(status) => handleStatusChange(lesson.id, status)}
                 onEdit={() => setForm({ id: lesson.id })}
                 onDelete={() => handleDelete(lesson)} />
-              {editingLesson?.id === lesson.id && (
+              {editingLessonId === lesson.id && (
                 <LessonForm lesson={lesson} onSave={handleSave} onCancel={() => setForm(null)} />
               )}
             </li>

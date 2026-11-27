@@ -1,19 +1,15 @@
 import { Link, useParams } from "react-router";
-import type { Dispatch, SetStateAction } from "react";
 import CourseList from "../components/courses/CourseList";
 import SubjectCard from "../components/subjects/SubjectCard";
-import type { EducationData } from "../types";
+import { useEducationStore } from "../stores/educationStore";
 import { getSubjectCourses, getSubjectStatistics } from "../utils/education";
 
-interface SubjectDetailsPageProps {
-  data: EducationData;
-  setData: Dispatch<SetStateAction<EducationData>>;
-}
-
-function SubjectDetailsPage({ data, setData }: SubjectDetailsPageProps) {
+function SubjectDetailsPage() {
   const { subjectId } = useParams();
-  const { subjects, courses, modules, lessons } = data;
-  const subject = subjects.find((item) => item.id === subjectId);
+  const subject = useEducationStore((state) => state.subjects.find((item) => item.id === subjectId));
+  const courses = useEducationStore((state) => state.courses);
+  const modules = useEducationStore((state) => state.modules);
+  const lessons = useEducationStore((state) => state.lessons);
   const backLink = <Link className="page-link" to="/subjects">← К направлениям</Link>;
 
   if (!subject) {
@@ -34,7 +30,7 @@ function SubjectDetailsPage({ data, setData }: SubjectDetailsPageProps) {
         subject={subject}
         statistics={getSubjectStatistics(subjectCourses, modules, lessons)}
       />
-      <CourseList key={subject.id} subjectId={subject.id} data={data} setData={setData} />
+      <CourseList key={subject.id} subjectId={subject.id} courses={subjectCourses} />
     </div>
   );
 }
