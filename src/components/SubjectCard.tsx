@@ -1,9 +1,6 @@
+import { Link } from "react-router";
 import type { Subject, SubjectStatistics } from "../types";
-import { subjectPriorityLabels } from "../utils/education";
-
-const progressFormatter = new Intl.NumberFormat("ru", {
-  maximumFractionDigits: 1,
-});
+import { formatProgress, subjectPriorityLabels } from "../utils/education";
 
 export interface SubjectCardActions {
   onEdit: (subjectId: Subject["id"]) => void;
@@ -14,7 +11,7 @@ export interface SubjectCardActions {
 interface SubjectCardProps {
   subject: Subject;
   statistics: SubjectStatistics;
-  actions: SubjectCardActions;
+  actions?: SubjectCardActions;
 }
 
 function SubjectCard({ subject, statistics, actions }: SubjectCardProps) {
@@ -31,7 +28,11 @@ function SubjectCard({ subject, statistics, actions }: SubjectCardProps) {
   return (
     <article className="subject-card">
       <header className="subject-card__heading">
-        <h3>{subject.title}</h3>
+        {actions ? (
+          <h3><Link to={`/subjects/${encodeURIComponent(subject.id)}`}>{subject.title}</Link></h3>
+        ) : (
+          <h2>{subject.title}</h2>
+        )}
         <span className="subject-card__status">
           {subject.isActive ? "Активно" : "Неактивно"}
         </span>
@@ -62,7 +63,7 @@ function SubjectCard({ subject, statistics, actions }: SubjectCardProps) {
       <div className="subject-card__progress">
         <div className="subject-card__progress-heading">
           <span>Прогресс</span>
-          <strong>{progressFormatter.format(progress)}%</strong>
+          <strong>{formatProgress(progress)}</strong>
         </div>
         <progress
           className="subject-card__progress-bar"
@@ -79,7 +80,7 @@ function SubjectCard({ subject, statistics, actions }: SubjectCardProps) {
         <span>{estimatedMinutes} мин всего</span>
       </div>
 
-      <footer className="subject-card__actions">
+      {actions && <footer className="subject-card__actions">
         <button
           className="subject-button"
           type="button"
@@ -132,7 +133,7 @@ function SubjectCard({ subject, statistics, actions }: SubjectCardProps) {
             ></path>
           </svg>
         </button>
-      </footer>
+      </footer>}
     </article>
   );
 }

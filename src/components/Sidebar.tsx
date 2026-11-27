@@ -1,0 +1,12 @@
+import { NavLink } from "react-router";
+
+function Sidebar() {
+  return (
+    <nav className="sidebar" aria-label="Основная навигация">
+      <NavLink to="/" end>Главная</NavLink>
+      <NavLink to="/subjects">Направления</NavLink>
+    </nav>
+  );
+}
+
+export default Sidebar;

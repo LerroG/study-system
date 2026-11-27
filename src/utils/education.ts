@@ -1,10 +1,16 @@
-import type { Course, Lesson, Module, Priority, Subject } from "../types";
+import type { Course, Lesson, Module, Priority, Subject, SubjectStatistics } from "../types";
 
 export const subjectPriorityLabels: Record<Priority, string> = {
   low: "Низкий",
   medium: "Средний",
   high: "Высокий",
 };
+
+const progressFormatter = new Intl.NumberFormat("ru", { maximumFractionDigits: 1 });
+
+export function formatProgress(progress: number): string {
+  return `${progressFormatter.format(progress)}%`;
+}
 
 export function getSubjectCourses(subjectId: Subject["id"], courses: readonly Course[]): Course[] {
   return courses.filter((course) => course.subjectId === subjectId);
@@ -23,10 +29,31 @@ export function getSubjectLessons(modules: readonly Module[], lessons: readonly 
 export function getSubjectProgress(lessons: readonly Lesson[]): number {
   if (lessons.length === 0) return 0;
 
-  const completedCount = lessons.filter((lesson) => lesson.status === "completed").length;
-  return (completedCount * 100) / lessons.length;
+  return (getCompletedLessonCount(lessons) * 100) / lessons.length;
 }
 
 export function getSubjectEstimatedMinutes(lessons: readonly Lesson[]): number {
   return lessons.reduce((total, lesson) => total + lesson.estimatedMinutes, 0);
+}
+
+export function getCompletedLessonCount(lessons: readonly Lesson[]): number {
+  return lessons.filter((lesson) => lesson.status === "completed").length;
+}
+
+export function getSubjectStatistics(
+  subjectCourses: readonly Course[],
+  modules: readonly Module[],
+  lessons: readonly Lesson[],
+): SubjectStatistics {
+  const subjectModules = getSubjectModules(subjectCourses, modules);
+  const subjectLessons = getSubjectLessons(subjectModules, lessons);
+
+  return {
+    courseCount: subjectCourses.length,
+    moduleCount: subjectModules.length,
+    lessonCount: subjectLessons.length,
+    completedLessonCount: getCompletedLessonCount(subjectLessons),
+    progress: getSubjectProgress(subjectLessons),
+    estimatedMinutes: getSubjectEstimatedMinutes(subjectLessons),
+  };
 }
