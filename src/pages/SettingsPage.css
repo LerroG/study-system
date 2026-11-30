@@ -1,0 +1,204 @@
+.settings-page {
+  padding: 14px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  background: var(--panel-color);
+}
+
+.study-system .settings-page > h2 {
+  padding-bottom: 16px;
+  font-size: 18px;
+}
+
+.settings-section {
+  padding-block: 18px;
+  border-top: 1px solid var(--border-color);
+}
+
+.settings-section:last-of-type {
+  padding-bottom: 0;
+}
+
+.settings-section h3,
+.settings-action h4 {
+  font-size: 14px;
+}
+
+.settings-storage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 12px;
+  row-gap: 8px;
+  margin-block: 14px 10px;
+}
+
+.settings-storage__details,
+.settings-action__details {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.settings-storage__icon {
+  position: relative;
+  flex: none;
+  width: 15px;
+  height: 18px;
+  margin-inline: 3px 1px;
+  border: 1.5px solid currentColor;
+  border-radius: 50% / 23%;
+  color: var(--muted-color);
+}
+
+.settings-storage__icon::before,
+.settings-storage__icon::after {
+  position: absolute;
+  inset-inline: -1.5px;
+  height: 6px;
+  border: 1.5px solid currentColor;
+  border-top: 0;
+  border-radius: 50%;
+  content: "";
+}
+
+.settings-storage__icon::before {
+  top: 0;
+}
+
+.settings-storage__icon::after {
+  top: 5px;
+}
+
+.settings-description,
+.settings-counts dt {
+  color: var(--muted-color);
+  font-size: 13px;
+}
+
+.settings-save-status {
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--muted-color);
+  background: #2c2c2c;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.settings-save-status--saved {
+  color: #68d996;
+  background: #183527;
+}
+
+.settings-save-status--saving {
+  color: #b5d5ff;
+  background: #26364a;
+}
+
+.settings-save-status--error {
+  color: #ffaaa7;
+  background: #492a2a;
+}
+
+.settings-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.settings-counts > div {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #111;
+}
+
+.settings-counts dd {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.settings-action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding-block: 16px;
+}
+
+.settings-action ~ .settings-action {
+  border-top: 1px solid var(--border-color);
+}
+
+.settings-action:last-child {
+  padding-bottom: 0;
+}
+
+.settings-action__copy {
+  display: grid;
+  gap: 3px;
+}
+
+.settings-action .settings-action__button {
+  min-height: 36px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.settings-action--danger h4 {
+  color: #ff8585;
+}
+
+.settings-transfer-icon {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 18px;
+  color: var(--muted-color);
+}
+
+.settings-transfer-icon::before {
+  position: absolute;
+  inset: -3px 0 auto;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+  content: "↓";
+}
+
+.settings-transfer-icon--import::before {
+  content: "↑";
+}
+
+.settings-transfer-icon::after {
+  position: absolute;
+  inset: auto 2px 2px;
+  height: 5px;
+  border: 1.5px solid currentColor;
+  border-top: 0;
+  border-radius: 0 0 3px 3px;
+  content: "";
+}
+
+.settings-feedback {
+  margin-top: 12px;
+}
+
+@media (max-width: 26rem) {
+  .settings-page {
+    padding-inline: 12px;
+  }
+
+  .settings-action {
+    gap: 8px;
+  }
+
+  .settings-action__details {
+    gap: 6px;
+  }
+}

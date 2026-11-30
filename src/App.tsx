@@ -3,6 +3,7 @@ import AppLayout from "./layouts/AppLayout";
 import CourseDetailsPage from "./pages/CourseDetailsPage";
 import Dashboard from "./pages/Dashboard";
 import NotFoundPage from "./pages/NotFoundPage";
+import SettingsPage from "./pages/SettingsPage";
 import SubjectDetailsPage from "./pages/SubjectDetailsPage";
 import SubjectsPage from "./pages/SubjectsPage";
 import "./App.css";
@@ -15,6 +16,7 @@ function App() {
         <Route path="subjects" element={<SubjectsPage />} />
         <Route path="subjects/:subjectId" element={<SubjectDetailsPage />} />
         <Route path="subjects/:subjectId/courses/:courseId" element={<CourseDetailsPage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

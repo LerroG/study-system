@@ -1,18 +1,16 @@
 import { create } from "zustand";
-import { courses, lessons, modules, subjects } from "../data/mockData";
-import type { Course, CourseFormData, Lesson, LessonFormData, LessonStatus, Module, Subject, SubjectFormData } from "../types";
+import type { StateCreator } from "zustand";
+import { persist } from "zustand/middleware";
+import { describeDataError, educationDataSchema, prioritySchema } from "../schemas/educationSchemas";
+import { acquireEducationStorageLock, educationStorageKey, indexedDbStorage, useEducationSaveStatus } from "../storage/indexedDbStorage";
+import { educationSchemaVersion, migrateEducationData } from "../storage/migrations";
+import type { Course, CourseFormData, EducationData, Lesson, LessonFormData, LessonStatus, Module, Subject, SubjectFormData } from "../types";
 import { lessonStatusLabels } from "../utils/education";
 import { appendOrderedItem, moveOrderedItem, removeOrderedItem } from "../utils/order";
 import type { MoveDirection } from "../utils/order";
 
-interface EducationState {
-  subjects: Subject[];
-  courses: Course[];
-  modules: Module[];
-  lessons: Lesson[];
-}
-
 type EducationResult = { ok: true } | { ok: false; error: string };
+type EducationStore = EducationData & EducationActions;
 
 interface EducationActions {
   createSubject: (values: SubjectFormData) => EducationResult;
@@ -31,6 +29,37 @@ interface EducationActions {
   deleteLesson: (id: Lesson["id"]) => EducationResult;
   moveLesson: (id: Lesson["id"], direction: MoveDirection) => EducationResult;
   updateLessonStatus: (id: Lesson["id"], status: LessonStatus) => EducationResult;
+  replaceEducationData: (data: unknown) => Promise<EducationResult>;
+}
+
+interface EducationSession {
+  status: "loading" | "ready" | "error" | "blocked";
+  message: string;
+  replacing: boolean;
+}
+
+export const useEducationSession = create<EducationSession>()(() => ({
+  status: "loading",
+  message: "",
+  replacing: false,
+}));
+
+export function emptyEducationData(): EducationData {
+  return { subjects: [], courses: [], modules: [], lessons: [] };
+}
+
+function selectEducationData({ subjects, courses, modules, lessons }: EducationStore): EducationData {
+  return { subjects, courses, modules, lessons };
+}
+
+function getEditingError() {
+  const { status, replacing } = useEducationSession.getState();
+  if (replacing) return "Дождитесь завершения замены данных.";
+  if (status !== "ready") return "Дождитесь восстановления учебных данных.";
+}
+
+function setRestorationError(error: unknown) {
+  useEducationSession.setState({ status: "error", message: describeDataError(error, "Не удалось восстановить учебные данные.") });
 }
 
 export function getSubjectDeletionError(subject: Subject, courses: readonly Course[]) {
@@ -59,15 +88,41 @@ function getLessonValidationError({ title, estimatedMinutes, status }: LessonFor
   if (!Object.hasOwn(lessonStatusLabels, status)) return "Выберите статус урока";
 }
 
-export const useEducationStore = create<EducationState & EducationActions>()((set, get) => ({
-  subjects,
-  courses,
-  modules,
-  lessons,
+const createEducationStore: StateCreator<
+  EducationStore, [], [["zustand/persist", unknown]]
+> = (publish, get, api) => persist<EducationStore, [], [], unknown>((set, get) => ({
+  ...emptyEducationData(),
+
+  replaceEducationData: async (data) => {
+    const { status, replacing } = useEducationSession.getState();
+    if (replacing) return { ok: false, error: "Дождитесь завершения замены данных." };
+    if (status !== "ready" && status !== "error") return { ok: false, error: "Хранилище пока недоступно." };
+
+    const parsed = educationDataSchema.safeParse(data);
+    if (!parsed.success) {
+      return { ok: false, error: describeDataError(parsed.error, "Некорректные учебные данные.") };
+    }
+
+    useEducationSession.setState({ replacing: true });
+    try {
+      await indexedDbStorage.setItem(educationStorageKey, { state: parsed.data, version: educationSchemaVersion });
+      // Publish the committed snapshot without a second write through persist.
+      publish(parsed.data);
+      useEducationSession.setState({ status: "ready", message: "" });
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: describeDataError(error, "Не удалось заменить учебные данные.") };
+    } finally {
+      useEducationSession.setState({ replacing: false });
+    }
+  },
 
   createSubject: ({ title, description, priority }) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
     const trimmedTitle = title.trim();
     if (!trimmedTitle) return { ok: false, error: "Введите название направления" };
+    if (!prioritySchema.safeParse(priority).success) return { ok: false, error: "Выберите приоритет направления" };
 
     const subject: Subject = {
       id: crypto.randomUUID(),
@@ -81,10 +136,13 @@ export const useEducationStore = create<EducationState & EducationActions>()((se
   },
 
   updateSubject: (id, { title, description, priority }) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
     const { subjects } = get();
     if (!subjects.some((subject) => subject.id === id)) return { ok: false, error: "Направление не найдено" };
     const trimmedTitle = title.trim();
     if (!trimmedTitle) return { ok: false, error: "Введите название направления" };
+    if (!prioritySchema.safeParse(priority).success) return { ok: false, error: "Выберите приоритет направления" };
 
     set({
       subjects: subjects.map((subject) => subject.id === id
@@ -95,6 +153,8 @@ export const useEducationStore = create<EducationState & EducationActions>()((se
   },
 
   deleteSubject: (id) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
     const { subjects, courses } = get();
     const subject = subjects.find((item) => item.id === id);
     if (!subject) return { ok: false, error: "Направление не найдено" };
@@ -106,6 +166,8 @@ export const useEducationStore = create<EducationState & EducationActions>()((se
   },
 
   toggleSubjectActive: (id) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
     const { subjects } = get();
     if (!subjects.some((subject) => subject.id === id)) return { ok: false, error: "Направление не найдено" };
 
@@ -118,6 +180,8 @@ export const useEducationStore = create<EducationState & EducationActions>()((se
   },
 
   createCourse: (subjectId, { title, description }) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
     const { subjects, courses } = get();
     if (!subjects.some((subject) => subject.id === subjectId)) return { ok: false, error: "Направление не найдено" };
     const trimmedTitle = title.trim();
@@ -129,6 +193,8 @@ export const useEducationStore = create<EducationState & EducationActions>()((se
   },
 
   updateCourse: (id, { title, description }) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
     const { courses } = get();
     if (!courses.some((course) => course.id === id)) return { ok: false, error: "Учебная программа не найдена" };
     const trimmedTitle = title.trim();
@@ -143,6 +209,8 @@ export const useEducationStore = create<EducationState & EducationActions>()((se
   },
 
   deleteCourse: (id) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
     const { courses, modules } = get();
     const course = courses.find((item) => item.id === id);
     if (!course) return { ok: false, error: "Учебная программа не найдена" };
@@ -154,6 +222,8 @@ export const useEducationStore = create<EducationState & EducationActions>()((se
   },
 
   createModule: (courseId, title) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
     const { courses, modules } = get();
     if (!courses.some((course) => course.id === courseId)) return { ok: false, error: "Учебная программа не найдена" };
     const trimmedTitle = title.trim();
@@ -168,6 +238,8 @@ export const useEducationStore = create<EducationState & EducationActions>()((se
   },
 
   updateModule: (id, title) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
     const { modules } = get();
     if (!modules.some((module) => module.id === id)) return { ok: false, error: "Блок не найден" };
     const trimmedTitle = title.trim();
@@ -178,6 +250,8 @@ export const useEducationStore = create<EducationState & EducationActions>()((se
   },
 
   deleteModule: (id) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
     const { modules, lessons } = get();
     const module = modules.find((item) => item.id === id);
     if (!module) return { ok: false, error: "Блок не найден" };
@@ -189,6 +263,8 @@ export const useEducationStore = create<EducationState & EducationActions>()((se
   },
 
   moveModule: (id, direction) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
     const { modules } = get();
     const module = modules.find((item) => item.id === id);
     if (!module) return { ok: false, error: "Блок не найден" };
@@ -200,6 +276,8 @@ export const useEducationStore = create<EducationState & EducationActions>()((se
   },
 
   createLesson: (moduleId, values) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
     const { modules, lessons } = get();
     if (!modules.some((module) => module.id === moduleId)) return { ok: false, error: "Блок не найден" };
     const error = getLessonValidationError(values);
@@ -215,6 +293,8 @@ export const useEducationStore = create<EducationState & EducationActions>()((se
   },
 
   updateLesson: (id, values) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
     const { lessons } = get();
     if (!lessons.some((lesson) => lesson.id === id)) return { ok: false, error: "Урок не найден" };
     const error = getLessonValidationError(values);
@@ -230,6 +310,8 @@ export const useEducationStore = create<EducationState & EducationActions>()((se
   },
 
   deleteLesson: (id) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
     const { lessons } = get();
     const lesson = lessons.find((item) => item.id === id);
     if (!lesson) return { ok: false, error: "Урок не найден" };
@@ -239,6 +321,8 @@ export const useEducationStore = create<EducationState & EducationActions>()((se
   },
 
   moveLesson: (id, direction) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
     const { lessons } = get();
     const lesson = lessons.find((item) => item.id === id);
     if (!lesson) return { ok: false, error: "Урок не найден" };
@@ -250,6 +334,8 @@ export const useEducationStore = create<EducationState & EducationActions>()((se
   },
 
   updateLessonStatus: (id, status) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
     const { lessons } = get();
     const lesson = lessons.find((item) => item.id === id);
     if (!lesson) return { ok: false, error: "Урок не найден" };
@@ -259,4 +345,59 @@ export const useEducationStore = create<EducationState & EducationActions>()((se
     set({ lessons: lessons.map((item) => item.id === id ? { ...item, status } : item) });
     return { ok: true };
   },
-}));
+}), {
+  name: educationStorageKey,
+  version: educationSchemaVersion,
+  storage: indexedDbStorage,
+  partialize: selectEducationData,
+  skipHydration: true,
+  migrate: migrateEducationData,
+  merge: (persisted, current) => persisted === undefined
+    ? current
+    : { ...current, ...educationDataSchema.parse(persisted) },
+  onRehydrateStorage: () => (_, error) => {
+    if (error) setRestorationError(error);
+  },
+})(publish, get, api);
+
+export const useEducationStore = create<EducationStore>()(createEducationStore);
+
+let restoration: Promise<void> | undefined;
+let ownsStorage = false;
+
+export function restoreEducationData(): Promise<void> {
+  if (restoration) return restoration;
+  const { status, replacing } = useEducationSession.getState();
+  if (status === "ready" || replacing) return Promise.resolve();
+
+  useEducationSession.setState({ status: "loading", message: "" });
+  restoration = (async () => {
+    if (!ownsStorage) {
+      try {
+        ownsStorage = await acquireEducationStorageLock();
+      } catch {
+        useEducationSession.setState({ status: "blocked", message: "Не удалось получить доступ к локальному хранилищу." });
+        return;
+      }
+      if (!ownsStorage) {
+        useEducationSession.setState({ status: "blocked", message: "Study System уже открыт в другой вкладке. Закройте её и повторите загрузку." });
+        return;
+      }
+    }
+
+    await useEducationStore.persist.rehydrate();
+    if (useEducationStore.persist.hasHydrated()) useEducationSession.setState({ status: "ready" });
+  })().catch(setRestorationError).finally(() => {
+    restoration = undefined;
+  });
+  return restoration;
+}
+
+export function retryEducationSave(): void {
+  if (getEditingError()) return;
+  if (useEducationSaveStatus.getState().status !== "error") return;
+  void indexedDbStorage.setItem(educationStorageKey, {
+    state: selectEducationData(useEducationStore.getState()),
+    version: educationSchemaVersion,
+  });
+}

@@ -5,6 +5,7 @@ function Sidebar() {
     <nav className="sidebar" aria-label="Основная навигация">
       <NavLink to="/" end>Главная</NavLink>
       <NavLink to="/subjects">Направления</NavLink>
+      <NavLink to="/settings">Настройки</NavLink>
     </nav>
   );
 }

@@ -1,54 +1,12 @@
-export type Priority = "low" | "medium" | "high";
+import type { Course, Lesson, Subject } from "../schemas/educationSchemas";
 
-export type LessonStatus = "not_started" | "in_progress" | "completed";
+export type { Course, EducationData, Lesson, LessonStatus, Module, Priority, Subject } from "../schemas/educationSchemas";
 
-export interface Subject {
-  id: string;
-  title: string;
-  description?: string;
-  priority: Priority;
-  isActive: boolean;
-}
+export type CourseFormData = Pick<Course, "title"> & { description: string };
 
-export interface SubjectFormData {
-  title: string;
-  description: string;
-  priority: Priority;
-}
+export type SubjectFormData = CourseFormData & Pick<Subject, "priority">;
 
-export interface Course {
-  id: string;
-  subjectId: string;
-  title: string;
-  description?: string;
-}
-
-export interface Module {
-  id: string;
-  courseId: string;
-  title: string;
-  order: number;
-}
-
-export interface Lesson {
-  id: string;
-  moduleId: string;
-  title: string;
-  description?: string;
-  order: number;
-  estimatedMinutes: number;
-  status: LessonStatus;
-}
-
-export interface CourseFormData {
-  title: string;
-  description: string;
-}
-
-export interface LessonFormData extends CourseFormData {
-  estimatedMinutes: number;
-  status: LessonStatus;
-}
+export type LessonFormData = CourseFormData & Pick<Lesson, "estimatedMinutes" | "status">;
 
 export interface LessonStatistics {
   lessonCount: number;

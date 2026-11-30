@@ -1,4 +1,5 @@
 import { Outlet } from "react-router";
+import EducationStorageGate from "../components/EducationStorageGate";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 
@@ -8,7 +9,9 @@ function AppLayout() {
       <Header />
       <Sidebar />
       <main className="study-system__content">
-        <Outlet />
+        <EducationStorageGate>
+          <Outlet />
+        </EducationStorageGate>
       </main>
     </div>
   );
