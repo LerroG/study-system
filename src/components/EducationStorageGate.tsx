@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { useEducationSaveStatus } from "../storage/indexedDbStorage";
 import { restoreEducationData, retryEducationSave, useEducationSession } from "../stores/educationStore";
 import EducationDataControls from "./EducationDataControls";
+import PlannerDay from "./PlannerDay";
 
 function EducationStorageGate({ children }: { children: ReactNode }) {
   const status = useEducationSession((state) => state.status);
@@ -70,7 +71,7 @@ function EducationStorageGate({ children }: { children: ReactNode }) {
           </div>
         </section>
       )}
-      {children}
+      <PlannerDay>{children}</PlannerDay>
     </div>
   );
 }

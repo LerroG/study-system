@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { plannerDataFields } from "./plannerSchemas";
 
 const nonBlankString = z.string().refine((value) => value.trim().length > 0, "Значение не должно быть пустым");
 const orderSchema = z.number().int().nonnegative();
@@ -84,12 +85,14 @@ function checkOrderedChildren<K extends "courseId" | "moduleId">(
   }
 }
 
-export const educationDataSchema = z.strictObject({
+const educationMaterials = {
   subjects: z.array(subjectSchema),
   courses: z.array(courseSchema),
   modules: z.array(moduleSchema),
   lessons: z.array(lessonSchema),
-}).superRefine(({ subjects, courses, modules, lessons }, context) => {
+};
+
+function checkEducationMaterials({ subjects, courses, modules, lessons }: EducationMaterials, context: z.RefinementCtx) {
   const subjectIds = getUniqueIds(subjects, "subjects", context);
   const courseIds = getUniqueIds(courses, "courses", context);
   const moduleIds = getUniqueIds(modules, "modules", context);
@@ -102,7 +105,11 @@ export const educationDataSchema = z.strictObject({
   });
   checkOrderedChildren(modules, "modules", "courseId", courseIds, context);
   checkOrderedChildren(lessons, "lessons", "moduleId", moduleIds, context);
-});
+}
+
+export const educationMaterialsSchema = z.strictObject(educationMaterials).superRefine(checkEducationMaterials);
+export const educationDataSchema = z.strictObject({ ...educationMaterials, ...plannerDataFields })
+  .superRefine(checkEducationMaterials);
 
 export type Priority = z.infer<typeof prioritySchema>;
 export type LessonStatus = z.infer<typeof lessonStatusSchema>;
@@ -110,6 +117,7 @@ export type Subject = z.infer<typeof subjectSchema>;
 export type Course = z.infer<typeof courseSchema>;
 export type Module = z.infer<typeof moduleSchema>;
 export type Lesson = z.infer<typeof lessonSchema>;
+export type EducationMaterials = z.infer<typeof educationMaterialsSchema>;
 export type EducationData = z.infer<typeof educationDataSchema>;
 
 export function describeDataError(error: unknown, fallback: string): string {

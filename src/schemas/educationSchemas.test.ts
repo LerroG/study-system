@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { emptyPlannerData } from "../core/planner/defaults";
 import {
   courseSchema, educationDataSchema, lessonSchema, lessonStatusSchema, moduleSchema, prioritySchema, subjectSchema,
 } from "./educationSchemas";
-import type { EducationData } from "../types";
+import type { EducationMaterials } from "../types";
 import { getBackupFilename, parseEducationBackup, serializeEducationBackup } from "../utils/backup";
 
-function snapshot(): EducationData {
+function legacySnapshot(): EducationMaterials {
   return {
     subjects: [{ id: "shared", title: "Алгебра", priority: "high", isActive: true }],
     courses: [{ id: "shared", subjectId: "shared", title: "Основы" }],
@@ -14,9 +15,11 @@ function snapshot(): EducationData {
   };
 }
 
+const snapshot = () => ({ ...legacySnapshot(), ...emptyPlannerData() });
+
 describe("education schemas", () => {
   it("accepts an empty snapshot and allows the same ID in different groups", () => {
-    const empty = { subjects: [], courses: [], modules: [], lessons: [] };
+    const empty = { subjects: [], courses: [], modules: [], lessons: [], ...emptyPlannerData() };
     expect(educationDataSchema.parse(empty)).toEqual(empty);
     expect(educationDataSchema.parse(snapshot())).toEqual(snapshot());
   });
@@ -83,10 +86,10 @@ describe("education schemas", () => {
 describe("education backups", () => {
   const exportedAt = "2026-11-30T10:20:00.000Z";
 
-  it("round-trips the snapshot and exports only the four entity arrays", () => {
+  it("round-trips the snapshot and leaves computed fields and actions out of the backup", () => {
     const data = { ...snapshot(), extra: { progress: 100 }, toggle: () => {} };
     const serialized = serializeEducationBackup(data, new Date(exportedAt));
-    expect(JSON.parse(serialized)).toEqual({ schemaVersion: 1, exportedAt, data: snapshot() });
+    expect(JSON.parse(serialized)).toEqual({ schemaVersion: 2, exportedAt, data: snapshot() });
     expect(parseEducationBackup(serialized)).toEqual(snapshot());
     expect(getBackupFilename(new Date(2026, 10, 30, 7, 5))).toBe("study-system-backup-2026-11-30-0705.json");
   });
@@ -98,13 +101,18 @@ describe("education backups", () => {
     expect(() => parseEducationBackup(JSON.stringify({ schemaVersion: 1, exportedAt }))).toThrow();
   });
 
-  it.each([0, 2])("rejects unsupported version %s", (schemaVersion) => {
+  it("migrates a version 1 backup with default settings and empty planning history", () => {
+    const data = parseEducationBackup(JSON.stringify({ schemaVersion: 1, exportedAt, data: legacySnapshot() }));
+    expect(data).toEqual(snapshot());
+  });
+
+  it.each([0, 3])("rejects unsupported version %s", (schemaVersion) => {
     expect(() => parseEducationBackup(JSON.stringify({ schemaVersion, exportedAt, data: snapshot() })))
       .toThrow(`Версия данных ${schemaVersion} не поддерживается`);
   });
 
   it("rejects an orphan in otherwise valid JSON", () => {
-    const data = snapshot();
+    const data = legacySnapshot();
     data.subjects = [];
     expect(() => parseEducationBackup(JSON.stringify({ schemaVersion: 1, exportedAt, data })))
       .toThrow("Направление не найдено");

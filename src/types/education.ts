@@ -1,6 +1,6 @@
 import type { Course, Lesson, Subject } from "../schemas/educationSchemas";
 
-export type { Course, EducationData, Lesson, LessonStatus, Module, Priority, Subject } from "../schemas/educationSchemas";
+export type { Course, EducationData, EducationMaterials, Lesson, LessonStatus, Module, Priority, Subject } from "../schemas/educationSchemas";
 
 export type CourseFormData = Pick<Course, "title"> & { description: string };
 

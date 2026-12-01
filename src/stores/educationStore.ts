@@ -1,16 +1,26 @@
 import { create } from "zustand";
 import type { StateCreator } from "zustand";
 import { persist } from "zustand/middleware";
+import { getPendingLesson } from "../core/planner";
+import { getLocalDate } from "../core/planner/calendar";
+import { defaultPlannerSettings, emptyPlannerData } from "../core/planner/defaults";
 import { describeDataError, educationDataSchema, prioritySchema } from "../schemas/educationSchemas";
+import { dailyLimitSchema, plannerSettingsSchema } from "../schemas/plannerSchemas";
 import { acquireEducationStorageLock, educationStorageKey, indexedDbStorage, useEducationSaveStatus } from "../storage/indexedDbStorage";
 import { educationSchemaVersion, migrateEducationData } from "../storage/migrations";
-import type { Course, CourseFormData, EducationData, Lesson, LessonFormData, LessonStatus, Module, Subject, SubjectFormData } from "../types";
+import type {
+  Course, CourseFormData, EducationData, Lesson, LessonFormData, LessonStatus, Module,
+  PlannedTask, Subject, SubjectFormData,
+} from "../types";
+import { selectEducationData } from "../utils/backup";
 import { lessonStatusLabels } from "../utils/education";
 import { appendOrderedItem, moveOrderedItem, removeOrderedItem } from "../utils/order";
 import type { MoveDirection } from "../utils/order";
+import { applyMaterialsChange, ensureTodayPlans, planUpdateTimestamp, regenerateToday, replaceDailyPlan } from "./plannerState";
 
 type EducationResult = { ok: true } | { ok: false; error: string };
 type EducationStore = EducationData & EducationActions;
+export type PlannedTaskAction = "complete_task" | "complete_lesson" | "skipped" | "cancelled";
 
 interface EducationActions {
   createSubject: (values: SubjectFormData) => EducationResult;
@@ -29,6 +39,12 @@ interface EducationActions {
   deleteLesson: (id: Lesson["id"]) => EducationResult;
   moveLesson: (id: Lesson["id"], direction: MoveDirection) => EducationResult;
   updateLessonStatus: (id: Lesson["id"], status: LessonStatus) => EducationResult;
+  ensureDailyPlan: () => void;
+  updatePlannerSettings: (settings: unknown) => EducationResult;
+  resetPlannerSettings: () => EducationResult;
+  setTodayLimit: (minutes: number | null) => EducationResult;
+  recalculateTodayPlan: () => EducationResult;
+  updatePlannedTask: (date: string, id: string, action: PlannedTaskAction) => EducationResult;
   replaceEducationData: (data: unknown) => Promise<EducationResult>;
 }
 
@@ -45,11 +61,7 @@ export const useEducationSession = create<EducationSession>()(() => ({
 }));
 
 export function emptyEducationData(): EducationData {
-  return { subjects: [], courses: [], modules: [], lessons: [] };
-}
-
-function selectEducationData({ subjects, courses, modules, lessons }: EducationStore): EducationData {
-  return { subjects, courses, modules, lessons };
+  return { subjects: [], courses: [], modules: [], lessons: [], ...emptyPlannerData() };
 }
 
 function getEditingError() {
@@ -93,6 +105,76 @@ const createEducationStore: StateCreator<
 > = (publish, get, api) => persist<EducationStore, [], [], unknown>((set, get) => ({
   ...emptyEducationData(),
 
+  ensureDailyPlan: () => {
+    if (getEditingError()) return;
+    const state = get();
+    const dailyPlans = ensureTodayPlans(state, new Date());
+    if (dailyPlans !== state.dailyPlans) set({ dailyPlans });
+  },
+
+  updatePlannerSettings: (settings) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
+    const parsed = plannerSettingsSchema.safeParse(settings);
+    if (!parsed.success) {
+      return { ok: false, error: describeDataError(parsed.error, "Некорректные настройки нагрузки.") };
+    }
+    set(regenerateToday(get(), { plannerSettings: parsed.data }, new Date()));
+    return { ok: true };
+  },
+
+  resetPlannerSettings: () => get().updatePlannerSettings(defaultPlannerSettings()),
+
+  setTodayLimit: (minutes) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
+    if (minutes !== null && !dailyLimitSchema.safeParse(minutes).success) {
+      return { ok: false, error: "Укажите целое количество минут от 0 до 1440." };
+    }
+    const now = new Date();
+    const date = getLocalDate(now);
+    const dailyOverrides = { ...get().dailyOverrides };
+    if (minutes === null) delete dailyOverrides[date];
+    else dailyOverrides[date] = minutes;
+    set(regenerateToday(get(), { dailyOverrides }, now));
+    return { ok: true };
+  },
+
+  recalculateTodayPlan: () => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
+    set(regenerateToday(get(), {}, new Date()));
+    return { ok: true };
+  },
+
+  updatePlannedTask: (date, id, action) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
+    const now = new Date();
+    if (date !== getLocalDate(now)) return { ok: false, error: "Редактировать можно только план на сегодня." };
+    const state = get();
+    const plan = state.dailyPlans.find((item) => item.date === date);
+    const task = plan?.tasks.find((item) => item.id === id);
+    if (!plan || !task) return { ok: false, error: "Задание не найдено в текущем плане." };
+    const completing = action === "complete_lesson" || action === "complete_task";
+    if (completing && task.status === "completed") return { ok: true };
+    if (task.status !== "pending") return { ok: false, error: "Задание уже обработано." };
+    const lesson = getPendingLesson(task, state);
+    const updatedAt = planUpdateTimestamp(plan, now);
+    const status = lesson ? (completing ? "completed" : action) : "cancelled";
+    const updatedTask: PlannedTask = { ...task, status, completedAt: status === "completed" ? updatedAt : null };
+    const next = { ...plan, updatedAt, tasks: plan.tasks.map((item) => item.id === id ? updatedTask : item) };
+    const dailyPlans = replaceDailyPlan(state.dailyPlans, next);
+    if (lesson && completing) {
+      const lessonStatus = action === "complete_lesson" ? "completed" : "in_progress";
+      const lessons = state.lessons.map((item): Lesson => item.id === lesson.id ? { ...item, status: lessonStatus } : item);
+      set({ dailyPlans, lessons });
+    } else {
+      set({ dailyPlans });
+    }
+    return lesson ? { ok: true } : { ok: false, error: "Урок больше не доступен. Задание отменено." };
+  },
+
   replaceEducationData: async (data) => {
     const { status, replacing } = useEducationSession.getState();
     if (replacing) return { ok: false, error: "Дождитесь завершения замены данных." };
@@ -105,9 +187,10 @@ const createEducationStore: StateCreator<
 
     useEducationSession.setState({ replacing: true });
     try {
-      await indexedDbStorage.setItem(educationStorageKey, { state: parsed.data, version: educationSchemaVersion });
+      const snapshot = { ...parsed.data, dailyPlans: ensureTodayPlans(parsed.data, new Date()) };
+      await indexedDbStorage.setItem(educationStorageKey, { state: snapshot, version: educationSchemaVersion });
       // Publish the committed snapshot without a second write through persist.
-      publish(parsed.data);
+      publish(snapshot);
       useEducationSession.setState({ status: "ready", message: "" });
       return { ok: true };
     } catch (error) {
@@ -171,11 +254,11 @@ const createEducationStore: StateCreator<
     const { subjects } = get();
     if (!subjects.some((subject) => subject.id === id)) return { ok: false, error: "Направление не найдено" };
 
-    set({
+    set(applyMaterialsChange(get(), {
       subjects: subjects.map((subject) => subject.id === id
         ? { ...subject, isActive: !subject.isActive }
         : subject),
-    });
+    }, new Date()));
     return { ok: true };
   },
 
@@ -301,11 +384,11 @@ const createEducationStore: StateCreator<
     if (error) return { ok: false, error };
 
     const { title, description, estimatedMinutes, status } = values;
-    set({
+    set(applyMaterialsChange(get(), {
       lessons: lessons.map((lesson) => lesson.id === id
         ? { ...lesson, title: title.trim(), description: description.trim(), estimatedMinutes, status }
         : lesson),
-    });
+    }, new Date()));
     return { ok: true };
   },
 
@@ -316,7 +399,8 @@ const createEducationStore: StateCreator<
     const lesson = lessons.find((item) => item.id === id);
     if (!lesson) return { ok: false, error: "Урок не найден" };
 
-    set({ lessons: removeOrderedItem(lessons, (item) => item.moduleId === lesson.moduleId, id) });
+    const remaining = removeOrderedItem(lessons, (item) => item.moduleId === lesson.moduleId, id);
+    set(applyMaterialsChange(get(), { lessons: remaining }, new Date()));
     return { ok: true };
   },
 
@@ -342,7 +426,9 @@ const createEducationStore: StateCreator<
     if (!Object.hasOwn(lessonStatusLabels, status)) return { ok: false, error: "Выберите статус урока" };
     if (lesson.status === status) return { ok: true };
 
-    set({ lessons: lessons.map((item) => item.id === id ? { ...item, status } : item) });
+    set(applyMaterialsChange(get(), {
+      lessons: lessons.map((item) => item.id === id ? { ...item, status } : item),
+    }, new Date()));
     return { ok: true };
   },
 }), {
@@ -386,7 +472,10 @@ export function restoreEducationData(): Promise<void> {
     }
 
     await useEducationStore.persist.rehydrate();
-    if (useEducationStore.persist.hasHydrated()) useEducationSession.setState({ status: "ready" });
+    if (useEducationStore.persist.hasHydrated()) {
+      useEducationSession.setState({ status: "ready" });
+      useEducationStore.getState().ensureDailyPlan();
+    }
   })().catch(setRestorationError).finally(() => {
     restoration = undefined;
   });

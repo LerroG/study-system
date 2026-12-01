@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { ChangeEvent } from "react";
-import { courses, lessons, modules, subjects } from "../data/mockData";
+import { createDemoEducationData } from "../data/mockData";
+import { defaultPlannerSettings } from "../core/planner/defaults";
 import { describeDataError } from "../schemas/educationSchemas";
 import { readStoredEducationRecord } from "../storage/indexedDbStorage";
 import { emptyEducationData, useEducationSession, useEducationStore } from "../stores/educationStore";
@@ -48,8 +49,9 @@ function SettingsAction({ title, description, buttonLabel, onClick, disabled, ic
 
 function EducationDataControls({ recovery = false }: { recovery?: boolean }) {
   const replacing = useEducationSession((state) => state.replacing);
-  const hasData = useEducationStore(({ subjects, courses, modules, lessons }) =>
-    subjects.length + courses.length + modules.length + lessons.length > 0);
+  const hasData = useEducationStore(({ subjects, dailyPlans, dailyOverrides, plannerSettings }) =>
+    subjects.length > 0 || dailyPlans.length > 1 || dailyPlans.some(({ tasks }) => tasks.length > 0) || Object.keys(dailyOverrides).length > 0
+    || JSON.stringify(plannerSettings) !== JSON.stringify(defaultPlannerSettings()));
   const input = useRef<HTMLInputElement>(null);
   const [replacement, setReplacement] = useState<Replacement | null>(null);
   const [makeBackup, setMakeBackup] = useState(true);
@@ -120,7 +122,7 @@ function EducationDataControls({ recovery = false }: { recovery?: boolean }) {
 
     const data = replacement.kind === "import"
       ? replacement.data
-      : replacement.kind === "demo" ? { subjects, courses, modules, lessons } : emptyEducationData();
+      : replacement.kind === "demo" ? createDemoEducationData() : emptyEducationData();
     const result = await state.replaceEducationData(data);
     if (result.ok === false) {
       setError(result.error);
@@ -150,11 +152,12 @@ function EducationDataControls({ recovery = false }: { recovery?: boolean }) {
           <div><dt>Программы</dt><dd>{replacement.data.courses.length}</dd></div>
           <div><dt>Блоки</dt><dd>{replacement.data.modules.length}</dd></div>
           <div><dt>Уроки</dt><dd>{replacement.data.lessons.length}</dd></div>
+          <div><dt>Дневные планы</dt><dd>{replacement.data.dailyPlans.length}</dd></div>
         </dl>
       )}
       <p>{replacement.kind === "clear"
-        ? "Все учебные данные будут удалены."
-        : "Текущие учебные данные будут полностью заменены."}</p>
+        ? "Учебные материалы и история планов будут удалены. Настройки нагрузки вернутся к значениям по умолчанию."
+        : "Учебные материалы, история планов и настройки нагрузки будут заменены."}</p>
       {recovery ? (
         <p>Перед подтверждением можно скачать сохранённую запись для восстановления.</p>
       ) : replacement.kind === "import" ? (

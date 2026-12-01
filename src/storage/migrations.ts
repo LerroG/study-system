@@ -1,10 +1,13 @@
-import { educationDataSchema } from "../schemas/educationSchemas";
+import { emptyPlannerData } from "../core/planner/defaults";
+import { educationDataSchema, educationMaterialsSchema } from "../schemas/educationSchemas";
 import type { EducationData } from "../types";
 
-export const educationSchemaVersion = 1;
+export const educationSchemaVersion = 2;
 
 // Each entry upgrades a snapshot from the key's version to the next version.
-const migrations: Partial<Record<number, (data: unknown) => unknown>> = {};
+const migrations: Partial<Record<number, (data: unknown) => unknown>> = {
+  1: (data) => ({ ...educationMaterialsSchema.parse(data), ...emptyPlannerData() }),
+};
 
 export function migrateEducationData(data: unknown, version: number): EducationData {
   if (!Number.isSafeInteger(version) || version < 1 || version > educationSchemaVersion) {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getLocalDate } from "../core/planner/calendar";
 import { educationSchemaVersion, migrateEducationData } from "../storage/migrations";
 import type { EducationData } from "../types";
 
@@ -10,17 +11,22 @@ const backupSchema = z.strictObject({
 
 export function getBackupFilename(date = new Date(), prefix = "study-system-backup"): string {
   const pad = (value: number) => String(value).padStart(2, "0");
-  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const day = getLocalDate(date);
   const time = `${pad(date.getHours())}${pad(date.getMinutes())}`;
   return `${prefix}-${day}-${time}.json`;
 }
 
+export function selectEducationData({
+  subjects, courses, modules, lessons, plannerSettings, dailyOverrides, dailyPlans,
+}: EducationData): EducationData {
+  return { subjects, courses, modules, lessons, plannerSettings, dailyOverrides, dailyPlans };
+}
+
 export function serializeEducationBackup(data: EducationData, date = new Date()): string {
-  const { subjects, courses, modules, lessons } = data;
   return JSON.stringify({
     schemaVersion: educationSchemaVersion,
     exportedAt: date.toISOString(),
-    data: { subjects, courses, modules, lessons },
+    data: selectEducationData(data),
   }, null, 2);
 }
 

@@ -1,4 +1,5 @@
 import EducationDataControls from "../components/EducationDataControls";
+import PlannerSettingsForm from "../components/planner/PlannerSettingsForm";
 import { useEducationSaveStatus } from "../storage/indexedDbStorage";
 import { educationSchemaVersion } from "../storage/migrations";
 import { useEducationStore } from "../stores/educationStore";
@@ -21,6 +22,8 @@ function SettingsPage() {
   return (
     <section className="settings-page" aria-labelledby="settings-heading">
       <h2 id="settings-heading">Настройки</h2>
+
+      <PlannerSettingsForm />
 
       <section className="settings-section" aria-labelledby="settings-storage-heading">
         <h3 id="settings-storage-heading">Локальное хранилище</h3>

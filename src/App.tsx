@@ -3,10 +3,12 @@ import AppLayout from "./layouts/AppLayout";
 import CourseDetailsPage from "./pages/CourseDetailsPage";
 import Dashboard from "./pages/Dashboard";
 import NotFoundPage from "./pages/NotFoundPage";
+import SchedulePage from "./pages/SchedulePage";
 import SettingsPage from "./pages/SettingsPage";
 import SubjectDetailsPage from "./pages/SubjectDetailsPage";
 import SubjectsPage from "./pages/SubjectsPage";
 import "./App.css";
+import "./planner.css";
 
 function App() {
   return (
@@ -17,6 +19,7 @@ function App() {
         <Route path="subjects/:subjectId" element={<SubjectDetailsPage />} />
         <Route path="subjects/:subjectId/courses/:courseId" element={<CourseDetailsPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="schedule" element={<SchedulePage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

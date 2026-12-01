@@ -1,4 +1,5 @@
-import type { Course, Lesson, Module, Subject } from "../types";
+import { emptyPlannerData } from "../core/planner/defaults";
+import type { Course, EducationData, Lesson, Module, Subject } from "../types";
 
 export const subjects: Subject[] = [
   {
@@ -96,6 +97,11 @@ export const lessons = lessonGroups.flatMap<Lesson>(
       title,
       order,
       estimatedMinutes: minutesPerLesson,
-      status: order < completedCount ? "completed" : "not_started",
+      status: order < completedCount ? "completed"
+        : module.id === "functions" && order === completedCount ? "in_progress" : "not_started",
     })),
 );
+
+export function createDemoEducationData(): EducationData {
+  return { subjects, courses, modules, lessons, ...emptyPlannerData() };
+}
