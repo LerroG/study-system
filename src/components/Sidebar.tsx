@@ -6,6 +6,7 @@ function Sidebar() {
       <NavLink to="/" end>Главная</NavLink>
       <NavLink to="/subjects">Направления</NavLink>
       <NavLink to="/schedule">Расписание</NavLink>
+      <NavLink to="/history">История обучения</NavLink>
       <NavLink to="/settings">Настройки</NavLink>
     </nav>
   );

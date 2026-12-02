@@ -1,0 +1,51 @@
+.active-session-banner,
+.session-timer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.active-session-banner {
+  border-color: #425876;
+  background: #202e3e;
+}
+
+.session-clock {
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.session-timer {
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+}
+
+.session-timer .session-clock {
+  font-size: clamp(1.75rem, 7vw, 2.5rem);
+}
+
+.session-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.subject-form .session-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.subject-form .session-checkbox input {
+  width: auto;
+}
+
+.session-filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}

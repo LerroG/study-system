@@ -42,7 +42,7 @@ describe("planner persistence and actions", () => {
     useEducationSession.setState({ status: "loading" });
     await restoreEducationData();
     const persisted = await readStoredEducationRecord();
-    expect(persisted).toMatchObject({ version: 2, state: { plannerSettings: defaultPlannerSettings(), dailyOverrides: {} } });
+    expect(persisted).toMatchObject({ version: 3, state: { plannerSettings: defaultPlannerSettings(), dailyOverrides: {} } });
     expect(state().dailyPlans).toHaveLength(1);
     expect(planFor().tasks).toHaveLength(2);
     const original = structuredClone(planFor());
@@ -58,9 +58,9 @@ describe("planner persistence and actions", () => {
     const [math, korean] = planFor().tasks;
     vi.mocked(set).mockClear();
 
-    expect(state().updatePlannedTask(today, math.id, "complete_task")).toEqual({ ok: true });
-    expect(state().updatePlannedTask(today, math.id, "complete_lesson")).toEqual({ ok: true });
-    expect(state().updatePlannedTask(today, korean.id, "complete_lesson")).toEqual({ ok: true });
+    expect(state().updatePlannedTask(today, math.id, "complete_task", 1800)).toEqual({ ok: true });
+    expect(state().updatePlannedTask(today, math.id, "complete_lesson", 1800)).toEqual({ ok: true });
+    expect(state().updatePlannedTask(today, korean.id, "complete_lesson", 1200)).toEqual({ ok: true });
     await readStoredEducationRecord();
     expect(set).toHaveBeenCalledTimes(2);
     const snapshots = vi.mocked(set).mock.calls.map(([, value]) => educationDataSchema.parse(value.state));
@@ -75,7 +75,7 @@ describe("planner persistence and actions", () => {
   it("replaces pending tasks, retains completed tasks, and allows a limit below completed load", async () => {
     await state().replaceEducationData(demo());
     const [math, korean] = planFor().tasks;
-    state().updatePlannedTask(today, math.id, "complete_lesson");
+    state().updatePlannedTask(today, math.id, "complete_lesson", 1800);
     state().setTodayLimit(45);
     expect(planFor().tasks[0]).toMatchObject({ id: math.id, status: "completed", allocatedMinutes: 30 });
     expect(planFor().tasks[1]).toMatchObject({ lessonId: korean.lessonId, status: "pending", allocatedMinutes: 15 });
@@ -107,7 +107,7 @@ describe("planner persistence and actions", () => {
   it.each(["deleted", "lesson completed", "inactive subject"])("cancels unavailable pending work when %s", async (cause) => {
     await state().replaceEducationData(demo());
     const [math, korean] = planFor().tasks;
-    state().updatePlannedTask(today, math.id, "complete_task");
+    state().updatePlannedTask(today, math.id, "complete_task", 1000);
     if (cause === "deleted") state().deleteLesson(korean.lessonId);
     if (cause === "lesson completed") state().updateLessonStatus(korean.lessonId, "completed");
     if (cause === "inactive subject") state().toggleSubjectActive(korean.subjectId);
@@ -121,7 +121,7 @@ describe("planner persistence and actions", () => {
   it("preserves task snapshots after renaming and deletion and round-trips the complete backup", async () => {
     await state().replaceEducationData(demo());
     const [math] = planFor().tasks;
-    state().updatePlannedTask(today, math.id, "complete_lesson");
+    state().updatePlannedTask(today, math.id, "complete_lesson", 1800);
     state().updateSubject(math.subjectId, { title: "Другое название", priority: "medium", description: "" });
     state().deleteLesson(math.lessonId);
     const backup = parseEducationBackup(serializeEducationBackup(state(), localDay));

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyPlannerData } from "../core/planner/defaults";
+import { emptySessionData } from "../core/sessions";
 import { educationDataSchema } from "./educationSchemas";
 import { dailyPlanSchema, plannerSettingsSchema } from "./plannerSchemas";
 
@@ -13,7 +14,7 @@ const plan = { date: "2026-12-01", limitMinutes: 15, tasks: [task], createdAt: t
 
 describe("planner schemas", () => {
   it("validates historical snapshots independently of live lesson links", () => {
-    const data = { subjects: [], courses: [], modules: [], lessons: [], ...emptyPlannerData(), dailyPlans: [plan] };
+    const data = { subjects: [], courses: [], modules: [], lessons: [], ...emptyPlannerData(), ...emptySessionData(), dailyPlans: [plan] };
     expect(educationDataSchema.safeParse(data).success).toBe(true);
     expect(educationDataSchema.safeParse({ ...data, dailyPlans: [plan, plan] }).success).toBe(false);
     expect(educationDataSchema.safeParse({ ...data, dailyOverrides: { "2026-02-30": 10 } }).success).toBe(false);
@@ -27,11 +28,11 @@ describe("planner schemas", () => {
     expect(dailyPlanSchema.safeParse({ ...plan, tasks: [{ ...task, completedAt: null }] }).success).toBe(false);
   });
 
-  it("allows excess completed load but rejects excess pending work", () => {
+  it("preserves the original allocations when the current limit shrinks", () => {
     expect(dailyPlanSchema.safeParse({ ...plan, limitMinutes: 5 }).success).toBe(true);
     expect(dailyPlanSchema.safeParse({
       ...plan, limitMinutes: 5, tasks: [{ ...task, status: "pending", completedAt: null }],
-    }).success).toBe(false);
+    }).success).toBe(true);
   });
 
   it("requires whole minutes and strictly ordered positive weights", () => {

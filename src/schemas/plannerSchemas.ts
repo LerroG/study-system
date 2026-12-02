@@ -33,7 +33,7 @@ export const plannerSettingsSchema = z.strictObject({
 });
 
 export const plannedTaskStatusSchema = z.enum(["pending", "completed", "skipped", "cancelled"]);
-export const plannedTaskTypeSchema = z.enum(["study", "continue"]);
+export const plannedTaskTypeSchema = z.enum(["study", "continue", "review"]);
 export const plannedTaskSchema = z.strictObject({
   id: nonBlankString,
   subjectId: nonBlankString,
@@ -57,15 +57,13 @@ export const dailyPlanSchema = z.strictObject({
   tasks: z.array(plannedTaskSchema),
   createdAt: timestamp,
   updatedAt: timestamp,
-}).superRefine(({ limitMinutes, tasks, createdAt, updatedAt }, context) => {
+}).superRefine(({ tasks, createdAt, updatedAt }, context) => {
   if (Date.parse(updatedAt) < Date.parse(createdAt)) {
     context.addIssue({ code: "custom", path: ["updatedAt"], message: "Обновление не может предшествовать созданию плана." });
   }
   const ids = new Set<string>();
   const lessons = new Set<string>();
   const scheduledSubjects = new Set<string>();
-  let pending = 0;
-  let completed = 0;
   tasks.forEach((task, index) => {
     if (ids.has(task.id)) {
       context.addIssue({ code: "custom", path: ["tasks", index, "id"], message: "Идентификатор задания повторяется." });
@@ -79,18 +77,13 @@ export const dailyPlanSchema = z.strictObject({
       context.addIssue({ code: "custom", path: ["tasks", index, "subjectId"], message: "Для направления уже есть занятие." });
     }
     scheduledSubjects.add(task.subjectId);
-    if (task.status === "pending") pending += task.allocatedMinutes;
     if (task.status === "completed") {
-      completed += task.allocatedMinutes;
       const completion = Date.parse(task.completedAt ?? "");
       if (completion < Date.parse(createdAt) || completion > Date.parse(updatedAt)) {
         context.addIssue({ code: "custom", path: ["tasks", index, "completedAt"], message: "Выполнение должно быть в пределах жизни плана." });
       }
     }
   });
-  if (pending > Math.max(0, limitMinutes - completed)) {
-    context.addIssue({ code: "custom", path: ["tasks"], message: "Ожидающие задания превышают доступный остаток дня." });
-  }
 });
 
 const dailyPlansSchema = z.array(dailyPlanSchema).superRefine((plans, context) => {

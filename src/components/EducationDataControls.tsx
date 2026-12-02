@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { ChangeEvent } from "react";
+import { Link } from "react-router";
 import { createDemoEducationData } from "../data/mockData";
 import { defaultPlannerSettings } from "../core/planner/defaults";
 import { describeDataError } from "../schemas/educationSchemas";
@@ -49,8 +50,9 @@ function SettingsAction({ title, description, buttonLabel, onClick, disabled, ic
 
 function EducationDataControls({ recovery = false }: { recovery?: boolean }) {
   const replacing = useEducationSession((state) => state.replacing);
-  const hasData = useEducationStore(({ subjects, dailyPlans, dailyOverrides, plannerSettings }) =>
-    subjects.length > 0 || dailyPlans.length > 1 || dailyPlans.some(({ tasks }) => tasks.length > 0) || Object.keys(dailyOverrides).length > 0
+  const active = useEducationStore((state) => !!state.activeSession);
+  const hasData = useEducationStore(({ subjects, dailyPlans, dailyOverrides, plannerSettings, studySessions }) =>
+    subjects.length > 0 || studySessions.length > 0 || dailyPlans.length > 1 || dailyPlans.some(({ tasks }) => tasks.length > 0) || Object.keys(dailyOverrides).length > 0
     || JSON.stringify(plannerSettings) !== JSON.stringify(defaultPlannerSettings()));
   const input = useRef<HTMLInputElement>(null);
   const [replacement, setReplacement] = useState<Replacement | null>(null);
@@ -58,7 +60,7 @@ function EducationDataControls({ recovery = false }: { recovery?: boolean }) {
   const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const busy = reading || replacing;
+  const busy = reading || replacing || (!recovery && active);
 
   function startReplacement(next: Replacement) {
     setError("");
@@ -153,11 +155,13 @@ function EducationDataControls({ recovery = false }: { recovery?: boolean }) {
           <div><dt>Блоки</dt><dd>{replacement.data.modules.length}</dd></div>
           <div><dt>Уроки</dt><dd>{replacement.data.lessons.length}</dd></div>
           <div><dt>Дневные планы</dt><dd>{replacement.data.dailyPlans.length}</dd></div>
+          <div><dt>Занятия</dt><dd>{replacement.data.studySessions.length}</dd></div>
         </dl>
       )}
+      {replacement.kind === "import" && replacement.data.activeSession && <p>Активное занятие восстановится на паузе.</p>}
       <p>{replacement.kind === "clear"
-        ? "Учебные материалы и история планов будут удалены. Настройки нагрузки вернутся к значениям по умолчанию."
-        : "Учебные материалы, история планов и настройки нагрузки будут заменены."}</p>
+        ? "Учебные материалы, планы, повторения и история занятий будут удалены. Настройки нагрузки вернутся к значениям по умолчанию."
+        : "Учебные материалы, история обучения и настройки нагрузки будут заменены."}</p>
       {recovery ? (
         <p>Перед подтверждением можно скачать сохранённую запись для восстановления.</p>
       ) : replacement.kind === "import" ? (
@@ -215,6 +219,7 @@ function EducationDataControls({ recovery = false }: { recovery?: boolean }) {
       {fileInput}
       <section className="settings-section" aria-labelledby="settings-backup-heading">
         <h3 id="settings-backup-heading">Резервное копирование</h3>
+        {active && <Link className="page-link" to="/session">Для импорта или замены данных завершите активное занятие</Link>}
         <SettingsAction title="Экспорт данных" description="Сохранить учебные данные в JSON-файл"
           buttonLabel="Экспорт" icon="export" onClick={exportCurrent} />
         <SettingsAction title="Импорт данных" description="Восстановить данные из резервной копии"

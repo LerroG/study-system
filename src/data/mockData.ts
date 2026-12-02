@@ -1,4 +1,5 @@
 import { emptyPlannerData } from "../core/planner/defaults";
+import { emptySessionData } from "../core/sessions";
 import type { Course, EducationData, Lesson, Module, Subject } from "../types";
 
 export const subjects: Subject[] = [
@@ -103,5 +104,5 @@ export const lessons = lessonGroups.flatMap<Lesson>(
 );
 
 export function createDemoEducationData(): EducationData {
-  return { subjects, courses, modules, lessons, ...emptyPlannerData() };
+  return { subjects, courses, modules, lessons, ...emptyPlannerData(), ...emptySessionData() };
 }

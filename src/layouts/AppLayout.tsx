@@ -2,6 +2,7 @@ import { Outlet } from "react-router";
 import EducationStorageGate from "../components/EducationStorageGate";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
+import ActiveSessionBanner from "../components/sessions/ActiveSessionBanner";
 
 function AppLayout() {
   return (
@@ -10,6 +11,7 @@ function AppLayout() {
       <Sidebar />
       <main className="study-system__content">
         <EducationStorageGate>
+          <ActiveSessionBanner />
           <Outlet />
         </EducationStorageGate>
       </main>

@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { plannerDataFields } from "./plannerSchemas";
+import { sessionDataFields } from "./sessionSchemas";
+import { dateInTimeZone } from "../core/sessions";
+import { resolveStudyLesson } from "../core/sessions/targets";
 
 const nonBlankString = z.string().refine((value) => value.trim().length > 0, "Значение не должно быть пустым");
 const orderSchema = z.number().int().nonnegative();
@@ -108,8 +111,65 @@ function checkEducationMaterials({ subjects, courses, modules, lessons }: Educat
 }
 
 export const educationMaterialsSchema = z.strictObject(educationMaterials).superRefine(checkEducationMaterials);
-export const educationDataSchema = z.strictObject({ ...educationMaterials, ...plannerDataFields })
-  .superRefine(checkEducationMaterials);
+export const educationVersion2Schema = z.strictObject({ ...educationMaterials, ...plannerDataFields }).superRefine(checkEducationMaterials);
+export const educationDataSchema = z.strictObject({ ...educationMaterials, ...plannerDataFields, ...sessionDataFields })
+  .superRefine(checkEducationMaterials)
+  .superRefine((data, context) => {
+    function issue(path: (string | number)[], message: string) {
+      context.addIssue({ code: "custom", path, message });
+    }
+    const sessions = new Map(data.studySessions.map((session) => [session.id, session]));
+    const records = new Map(data.reviewRecords.map((record) => [record.id, record]));
+    const schedules = new Set(data.reviewSchedules.map((schedule) => schedule.lessonId));
+    const reviewDays = new Set(data.reviewRecords.map((record) => JSON.stringify([record.lessonId, record.date])));
+    const plans = new Map(data.dailyPlans.map((plan) => [plan.date, new Map(plan.tasks.map((task) => [task.id, task]))]));
+    if (sessions.size !== data.studySessions.length) issue(["studySessions"], "Идентификатор занятия повторяется.");
+    if (records.size !== data.reviewRecords.length || reviewDays.size !== data.reviewRecords.length) {
+      issue(["reviewRecords"], "Повторяется запись или оценка урока за один день.");
+    }
+    if (schedules.size !== data.reviewSchedules.length) issue(["reviewSchedules"], "Расписание урока повторяется.");
+    for (const [index, schedule] of data.reviewSchedules.entries()) {
+      if (!data.lessons.some(({ id, status }) => id === schedule.lessonId && status === "completed")) {
+        issue(["reviewSchedules", index], "Расписание должно ссылаться на завершённый урок.");
+      }
+    }
+    for (const [index, record] of data.reviewRecords.entries()) {
+      const session = sessions.get(record.sessionId);
+      if (session?.reviewRecordId !== record.id || session.lessonId !== record.lessonId || session.result !== record.grade) {
+        issue(["reviewRecords", index], "Нет соответствующей сессии повторения.");
+        continue;
+      }
+      if (record.date !== (session.endedAt === null ? session.studyDate : dateInTimeZone(session.endedAt, session.timeZone ?? ""))) {
+        issue(["reviewRecords", index, "date"], "Дата оценки не совпадает с датой окончания повторения.");
+      }
+    }
+    function checkTask(target: NonNullable<typeof data.activeSession> | (typeof data.studySessions)[number], path: (string | number)[]) {
+      if (!target.plannedTaskId || !target.plannedDate) return;
+      const task = plans.get(target.plannedDate)?.get(target.plannedTaskId);
+      if (!task || task.lessonId !== target.lessonId || task.subjectId !== target.subjectId
+        || (task.type === "review") !== (target.type === "review")
+        || ("status" in target && task.status !== "pending")
+        || ("result" in target && target.result !== "interrupted" && task.status !== "completed")) {
+        issue(path, "Некорректная связь с заданием плана.");
+      }
+    }
+    for (const [index, session] of data.studySessions.entries()) {
+      if (session.reviewRecordId && records.get(session.reviewRecordId)?.sessionId !== session.id) {
+        issue(["studySessions", index, "reviewRecordId"], "Нет соответствующей оценки повторения.");
+      }
+      checkTask(session, ["studySessions", index, "plannedTaskId"]);
+    }
+    const active = data.activeSession;
+    if (active) {
+      const target = resolveStudyLesson(data, active.lessonId);
+      if (!target || !target.subject.isActive || target.subject.id !== active.subjectId || target.course.id !== active.courseId
+        || target.module.id !== active.moduleId || sessions.has(active.id)
+        || (active.type === "review" && target.lesson.status !== "completed")) {
+        issue(["activeSession"], "Активная сессия ссылается на недоступный урок или повторяет сохранённое занятие.");
+      }
+      checkTask(active, ["activeSession", "plannedTaskId"]);
+    }
+  });
 
 export type Priority = z.infer<typeof prioritySchema>;
 export type LessonStatus = z.infer<typeof lessonStatusSchema>;

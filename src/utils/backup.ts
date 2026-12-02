@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getLocalDate } from "../core/planner/calendar";
+import { pauseImportedSession } from "../core/sessions";
 import { educationSchemaVersion, migrateEducationData } from "../storage/migrations";
 import type { EducationData } from "../types";
 
@@ -18,8 +19,10 @@ export function getBackupFilename(date = new Date(), prefix = "study-system-back
 
 export function selectEducationData({
   subjects, courses, modules, lessons, plannerSettings, dailyOverrides, dailyPlans,
+  studySessions, activeSession, reviewSchedules, reviewRecords,
 }: EducationData): EducationData {
-  return { subjects, courses, modules, lessons, plannerSettings, dailyOverrides, dailyPlans };
+  return { subjects, courses, modules, lessons, plannerSettings, dailyOverrides, dailyPlans,
+    studySessions, activeSession, reviewSchedules, reviewRecords };
 }
 
 export function serializeEducationBackup(data: EducationData, date = new Date()): string {
@@ -38,8 +41,12 @@ export function parseEducationBackup(contents: string): EducationData {
     throw new Error("Файл не содержит корректный JSON.");
   }
 
-  const { schemaVersion, data } = backupSchema.parse(record);
-  return migrateEducationData(data, schemaVersion);
+  const { schemaVersion, data, exportedAt } = backupSchema.parse(record);
+  const snapshot = migrateEducationData(data, schemaVersion);
+  const activeSession = snapshot.activeSession
+    ? pauseImportedSession(snapshot.activeSession, Date.parse(exportedAt))
+    : null;
+  return { ...snapshot, activeSession };
 }
 
 export function downloadJson(contents: string, filename: string): void {
