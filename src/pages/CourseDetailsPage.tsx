@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router";
 import CourseCard from "../components/courses/CourseCard";
+import CurriculumLinks from "../components/curriculum/CurriculumLinks";
 import ModuleList from "../components/modules/ModuleList";
 import { useEducationStore } from "../stores/educationStore";
 import { getCourseStatistics } from "../utils/education";
@@ -36,6 +37,7 @@ function CourseDetailsPage() {
         <span aria-current="page">Учебная программа</span>
       </nav>
       <CourseCard course={course} statistics={getCourseStatistics(courseModules, lessons)} />
+      <CurriculumLinks subjectId={subject.id} courseId={course.id} />
       <ModuleList key={course.id} courseId={course.id} modules={courseModules} />
     </div>
   );

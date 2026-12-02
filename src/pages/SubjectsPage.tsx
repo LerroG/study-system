@@ -1,4 +1,5 @@
 import { useState } from "react";
+import CurriculumLinks from "../components/curriculum/CurriculumLinks";
 import SubjectForm from "../components/subjects/SubjectForm";
 import SubjectList from "../components/subjects/SubjectList";
 import { getSubjectDeletionError, useEducationStore } from "../stores/educationStore";
@@ -72,6 +73,7 @@ function SubjectsPage() {
           Добавить
         </button>
       </header>
+      <CurriculumLinks />
       {(form?.mode === "create" || editingSubject) && (
         <SubjectForm
           key={editingSubject?.id ?? "create"}

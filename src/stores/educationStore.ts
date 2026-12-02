@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { StateCreator } from "zustand";
 import { persist } from "zustand/middleware";
+import { prepareImport } from "../core/curriculum/prepareImport";
 import { getPendingLesson } from "../core/planner";
 import { getLocalDate } from "../core/planner/calendar";
 import { defaultPlannerSettings, emptyPlannerData } from "../core/planner/defaults";
@@ -14,14 +15,20 @@ import type {
   Course, CourseFormData, EducationData, Lesson, LessonFormData, LessonStatus, Module,
   PlannedTask, Subject, SubjectFormData,
 } from "../types";
+import type { CurriculumImportOptions } from "../types/curriculum";
 import { selectEducationData } from "../utils/backup";
 import { lessonStatusLabels } from "../utils/education";
 import { appendOrderedItem, moveOrderedItem, removeOrderedItem } from "../utils/order";
 import type { MoveDirection } from "../utils/order";
-import { applyMaterialsChange, ensureTodayPlans, getReviewContext, planUpdateTimestamp, regenerateToday, replaceDailyPlan } from "./plannerState";
+import { applyMaterialsChange, buildDailyPlan, ensureTodayPlans, getReviewContext, planUpdateTimestamp, regenerateToday, replaceDailyPlan } from "./plannerState";
 import { activeSessionError, createSessionActions, getReviewScheduleChanges } from "./sessionActions";
 
 type EducationResult = { ok: true } | { ok: false; error: string };
+type CurriculumImportResult = Exclude<EducationResult, { ok: true }> | {
+  ok: true;
+  counts: { subjects: number; courses: number; modules: number; lessons: number };
+  completedLessonIds: string[];
+};
 type EducationStore = EducationData & EducationActions & ReturnType<typeof createSessionActions>;
 export type PlannedTaskAction = "complete_task" | "complete_lesson" | "skipped" | "cancelled";
 
@@ -46,9 +53,11 @@ interface EducationActions {
   updatePlannerSettings: (settings: unknown) => EducationResult;
   resetPlannerSettings: () => EducationResult;
   setTodayLimit: (minutes: number | null) => EducationResult;
-  recalculateTodayPlan: () => EducationResult;
+  recalculateTodayPlan: (preserveActiveSession?: boolean) => EducationResult;
   updatePlannedTask: (date: string, id: string, action: PlannedTaskAction, durationSeconds?: number) => EducationResult;
   replaceEducationData: (data: unknown) => Promise<EducationResult>;
+  importCurriculum: (data: unknown, options: CurriculumImportOptions, preview: string) => Promise<CurriculumImportResult>;
+  scheduleCompletedLessons: (lessonIds: readonly string[]) => Promise<EducationResult>;
 }
 
 interface EducationSession {
@@ -69,7 +78,7 @@ export function emptyEducationData(): EducationData {
 
 function getEditingError() {
   const { status, replacing } = useEducationSession.getState();
-  if (replacing) return "Дождитесь завершения замены данных.";
+  if (replacing) return "Дождитесь завершения операции с учебными данными.";
   if (status !== "ready") return "Дождитесь восстановления учебных данных.";
 }
 
@@ -144,11 +153,12 @@ const createEducationStore: StateCreator<
     return { ok: true };
   },
 
-  recalculateTodayPlan: () => {
+  recalculateTodayPlan: (preserveActiveSession = false) => {
     const editingError = getEditingError();
     if (editingError) return { ok: false, error: editingError };
-    if (get().activeSession) return { ok: false, error: "Пересчитайте план после завершения занятия." };
-    set(regenerateToday(get(), {}, new Date()));
+    const state = get();
+    if (state.activeSession && !preserveActiveSession) return { ok: false, error: "Пересчитайте план после завершения занятия." };
+    set({ dailyPlans: replaceDailyPlan(state.dailyPlans, buildDailyPlan(state, new Date())) });
     return { ok: true };
   },
 
@@ -209,6 +219,59 @@ const createEducationStore: StateCreator<
       return { ok: true };
     } catch (error) {
       return { ok: false, error: describeDataError(error, "Не удалось заменить учебные данные.") };
+    } finally {
+      useEducationSession.setState({ replacing: false });
+    }
+  },
+
+  importCurriculum: async (document, options, preview) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
+
+    useEducationSession.setState({ replacing: true });
+    try {
+      const current = selectEducationData(get());
+      const { materials, added } = prepareImport(document, current, options, preview);
+      const snapshot = { ...current, ...materials };
+      await indexedDbStorage.setItem(educationStorageKey, { state: snapshot, version: educationSchemaVersion });
+      publish(materials);
+      return {
+        ok: true,
+        counts: {
+          subjects: added.subjects.length, courses: added.courses.length,
+          modules: added.modules.length, lessons: added.lessons.length,
+        },
+        completedLessonIds: added.lessons.filter(({ status }) => status === "completed").map(({ id }) => id),
+      };
+    } catch (error) {
+      return { ok: false, error: describeDataError(error, "Не удалось импортировать учебные программы.") };
+    } finally {
+      useEducationSession.setState({ replacing: false });
+    }
+  },
+
+  scheduleCompletedLessons: async (lessonIds) => {
+    const editingError = getEditingError();
+    if (editingError) return { ok: false, error: editingError };
+    const current = selectEducationData(get());
+    const requested = new Set(lessonIds);
+    const scheduled = new Set(current.reviewSchedules.map(({ lessonId }) => lessonId));
+    const date = getLocalDate(new Date());
+    const additions = current.lessons.filter(({ id, status }) =>
+      requested.has(id) && !scheduled.has(id) && id !== current.activeSession?.lessonId &&
+      status === "completed").map(({ id }) => nextReviewSchedule(id, date));
+    if (!additions.length) return { ok: true };
+
+    const reviewSchedules = [...current.reviewSchedules, ...additions];
+    useEducationSession.setState({ replacing: true });
+    try {
+      await indexedDbStorage.setItem(educationStorageKey, {
+        state: { ...current, reviewSchedules }, version: educationSchemaVersion,
+      });
+      publish({ reviewSchedules });
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: describeDataError(error, "Не удалось назначить повторения.") };
     } finally {
       useEducationSession.setState({ replacing: false });
     }

@@ -1,6 +1,8 @@
 import { Route, Routes } from "react-router";
 import AppLayout from "./layouts/AppLayout";
 import CourseDetailsPage from "./pages/CourseDetailsPage";
+import CurriculumExportPage from "./pages/CurriculumExportPage";
+import CurriculumImportPage from "./pages/CurriculumImportPage";
 import Dashboard from "./pages/Dashboard";
 import ManualSessionPage from "./pages/ManualSessionPage";
 import NotFoundPage from "./pages/NotFoundPage";
@@ -22,6 +24,8 @@ function App() {
         <Route path="subjects" element={<SubjectsPage />} />
         <Route path="subjects/:subjectId" element={<SubjectDetailsPage />} />
         <Route path="subjects/:subjectId/courses/:courseId" element={<CourseDetailsPage />} />
+        <Route path="curriculum/import" element={<CurriculumImportPage />} />
+        <Route path="curriculum/export" element={<CurriculumExportPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="schedule" element={<SchedulePage />} />
         <Route path="session" element={<StudySessionPage />} />

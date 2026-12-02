@@ -3,6 +3,7 @@ import { getLocalDate } from "../core/planner/calendar";
 import { pauseImportedSession } from "../core/sessions";
 import { educationSchemaVersion, migrateEducationData } from "../storage/migrations";
 import type { EducationData } from "../types";
+import { downloadText } from "./download";
 
 const backupSchema = z.strictObject({
   schemaVersion: z.number().int(),
@@ -50,17 +51,7 @@ export function parseEducationBackup(contents: string): EducationData {
 }
 
 export function downloadJson(contents: string, filename: string): void {
-  const url = URL.createObjectURL(new Blob([contents], { type: "application/json" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.append(link);
-  try {
-    link.click();
-  } finally {
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  downloadText(contents, filename, "application/json");
 }
 
 export function downloadEducationBackup(data: EducationData): void {

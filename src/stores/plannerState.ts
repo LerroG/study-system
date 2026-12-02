@@ -33,6 +33,7 @@ export function buildDailyPlan(data: EducationData, now: Date): DailyPlan {
   const settings = data.plannerSettings;
   const limitMinutes = data.dailyOverrides[date] ?? settings.weeklySchedule[getWeekday(date)];
   const linked = new Set(data.studySessions.filter((session) => session.plannedDate === date).map((session) => session.plannedTaskId));
+  if (data.activeSession?.plannedDate === date) linked.add(data.activeSession.plannedTaskId);
   const retainedTasks = oldPlan
     ? cancelUnavailableTasks(oldPlan, data, now).tasks.filter((task) => task.status !== "pending" || linked.has(task.id))
     : [];

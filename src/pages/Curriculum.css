@@ -1,0 +1,65 @@
+.curriculum-page,
+.curriculum-form,
+.curriculum-subject {
+  min-width: 0;
+}
+
+.curriculum-form {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.curriculum-page select,
+.curriculum-page input[type="file"] {
+  max-width: 100%;
+}
+
+.curriculum-json {
+  width: 100%;
+  resize: vertical;
+  font-family: ui-monospace, monospace;
+}
+
+.curriculum-subject {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.875rem;
+  border: 1px solid currentColor;
+  border-radius: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.curriculum-subject legend {
+  max-width: 100%;
+  padding-inline: 0.375rem;
+  font-weight: 600;
+}
+
+.curriculum-check {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.curriculum-check input {
+  flex: none;
+}
+
+.curriculum-course {
+  display: grid;
+  gap: 0.25rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid rgba(127, 127, 127, 0.35);
+}
+
+.curriculum-conflict {
+  border-inline-start: 3px solid currentColor;
+  padding-inline-start: 0.75rem;
+}
+
+.curriculum-page .entity-actions {
+  align-items: flex-end;
+}
