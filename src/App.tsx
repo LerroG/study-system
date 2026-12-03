@@ -1,8 +1,7 @@
+import { lazy } from "react";
 import { Route, Routes } from "react-router";
 import AppLayout from "./layouts/AppLayout";
 import CourseDetailsPage from "./pages/CourseDetailsPage";
-import CurriculumExportPage from "./pages/CurriculumExportPage";
-import CurriculumImportPage from "./pages/CurriculumImportPage";
 import Dashboard from "./pages/Dashboard";
 import ManualSessionPage from "./pages/ManualSessionPage";
 import NotFoundPage from "./pages/NotFoundPage";
@@ -15,6 +14,12 @@ import SubjectsPage from "./pages/SubjectsPage";
 import "./App.css";
 import "./planner.css";
 import "./sessions.css";
+import "./materials.css";
+
+const CurriculumExportPage = lazy(() => import("./pages/CurriculumExportPage"));
+const CurriculumImportPage = lazy(() => import("./pages/CurriculumImportPage"));
+const KnowledgePage = lazy(() => import("./pages/KnowledgePage"));
+const LessonDetailsPage = lazy(() => import("./pages/LessonDetailsPage"));
 
 function App() {
   return (
@@ -24,6 +29,8 @@ function App() {
         <Route path="subjects" element={<SubjectsPage />} />
         <Route path="subjects/:subjectId" element={<SubjectDetailsPage />} />
         <Route path="subjects/:subjectId/courses/:courseId" element={<CourseDetailsPage />} />
+        <Route path="subjects/:subjectId/courses/:courseId/lessons/:lessonId" element={<LessonDetailsPage />} />
+        <Route path="knowledge" element={<KnowledgePage />} />
         <Route path="curriculum/import" element={<CurriculumImportPage />} />
         <Route path="curriculum/export" element={<CurriculumExportPage />} />
         <Route path="settings" element={<SettingsPage />} />

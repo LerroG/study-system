@@ -9,6 +9,7 @@ import { emptySessionData, flagRestoredSession, pauseImportedSession } from "../
 import { nextReviewSchedule } from "../core/sessions/reviews";
 import { describeDataError, educationDataSchema, prioritySchema } from "../schemas/educationSchemas";
 import { dailyLimitSchema, plannerSettingsSchema } from "../schemas/plannerSchemas";
+import { emptyLessonMaterials } from "../schemas/lessonMaterialSchemas";
 import { acquireEducationStorageLock, educationStorageKey, indexedDbStorage, useEducationSaveStatus } from "../storage/indexedDbStorage";
 import { educationSchemaVersion, migrateEducationData } from "../storage/migrations";
 import type {
@@ -22,6 +23,8 @@ import { appendOrderedItem, moveOrderedItem, removeOrderedItem } from "../utils/
 import type { MoveDirection } from "../utils/order";
 import { applyMaterialsChange, buildDailyPlan, ensureTodayPlans, getReviewContext, planUpdateTimestamp, regenerateToday, replaceDailyPlan } from "./plannerState";
 import { activeSessionError, createSessionActions, getReviewScheduleChanges } from "./sessionActions";
+import { createMaterialActions } from "./materialActions";
+import { discardMaterialDrafts, useMaterialDrafts } from "./materialDrafts";
 
 type EducationResult = { ok: true } | { ok: false; error: string };
 type CurriculumImportResult = Exclude<EducationResult, { ok: true }> | {
@@ -29,7 +32,7 @@ type CurriculumImportResult = Exclude<EducationResult, { ok: true }> | {
   counts: { subjects: number; courses: number; modules: number; lessons: number };
   completedLessonIds: string[];
 };
-type EducationStore = EducationData & EducationActions & ReturnType<typeof createSessionActions>;
+type EducationStore = EducationData & EducationActions & ReturnType<typeof createSessionActions> & ReturnType<typeof createMaterialActions>;
 export type PlannedTaskAction = "complete_task" | "complete_lesson" | "skipped" | "cancelled";
 
 interface EducationActions {
@@ -46,7 +49,7 @@ interface EducationActions {
   moveModule: (id: Module["id"], direction: MoveDirection) => EducationResult;
   createLesson: (moduleId: Module["id"], values: LessonFormData) => EducationResult;
   updateLesson: (id: Lesson["id"], values: LessonFormData) => EducationResult;
-  deleteLesson: (id: Lesson["id"]) => EducationResult;
+  deleteLesson: (id: Lesson["id"], confirmMaterials?: boolean) => EducationResult;
   moveLesson: (id: Lesson["id"], direction: MoveDirection) => EducationResult;
   updateLessonStatus: (id: Lesson["id"], status: LessonStatus) => EducationResult;
   ensureDailyPlan: () => void;
@@ -73,7 +76,7 @@ export const useEducationSession = create<EducationSession>()(() => ({
 }));
 
 export function emptyEducationData(): EducationData {
-  return { subjects: [], courses: [], modules: [], lessons: [], ...emptyPlannerData(), ...emptySessionData() };
+  return { subjects: [], courses: [], modules: [], lessons: [], ...emptyPlannerData(), ...emptySessionData(), ...emptyLessonMaterials() };
 }
 
 function getEditingError() {
@@ -117,6 +120,16 @@ const createEducationStore: StateCreator<
 > = (publish, get, api) => persist<EducationStore, [], [], unknown>((set, get) => ({
   ...emptyEducationData(),
   ...createSessionActions(get, set, getEditingError),
+  ...createMaterialActions(get, getEditingError, async (changes) => {
+    useEducationSession.setState({ replacing: true });
+    try {
+      const snapshot = { ...selectEducationData(get()), ...changes };
+      await indexedDbStorage.setItem(educationStorageKey, { state: snapshot, version: educationSchemaVersion });
+      publish(changes);
+    } finally {
+      useEducationSession.setState({ replacing: false });
+    }
+  }),
 
   ensureDailyPlan: () => {
     if (getEditingError()) return;
@@ -215,6 +228,7 @@ const createEducationStore: StateCreator<
       await indexedDbStorage.setItem(educationStorageKey, { state: snapshot, version: educationSchemaVersion });
       // Publish the committed snapshot without a second write through persist.
       publish(snapshot);
+      discardMaterialDrafts();
       useEducationSession.setState({ status: "ready", message: "" });
       return { ok: true };
     } catch (error) {
@@ -479,18 +493,29 @@ const createEducationStore: StateCreator<
     return { ok: true };
   },
 
-  deleteLesson: (id) => {
+  deleteLesson: (id, confirmMaterials) => {
     const editingError = getEditingError();
     if (editingError) return { ok: false, error: editingError };
     if (get().activeSession?.lessonId === id) return { ok: false, error: activeSessionError };
-    const { lessons } = get();
+    const { lessons, lessonContents, lessonNotes, learningResources } = get();
     const lesson = lessons.find((item) => item.id === id);
     if (!lesson) return { ok: false, error: "Урок не найден" };
+    if (!confirmMaterials && (lessonContents.some((item) => item.lessonId === id)
+      || lessonNotes.some((item) => item.lessonId === id)
+      || learningResources.some((item) => item.lessonId === id)
+      || Object.hasOwn(useMaterialDrafts.getState().drafts, id))) {
+      return { ok: false, error: "Подтвердите удаление конспекта, учебных материалов и ресурсов урока." };
+    }
 
     const remaining = removeOrderedItem(lessons, (item) => item.moduleId === lesson.moduleId, id);
-    set(applyMaterialsChange(get(), {
+    set({ ...applyMaterialsChange(get(), {
       lessons: remaining, reviewSchedules: get().reviewSchedules.filter(({ lessonId }) => lessonId !== id),
-    }, new Date()));
+    }, new Date()),
+      lessonContents: lessonContents.filter(({ lessonId }) => lessonId !== id),
+      lessonNotes: lessonNotes.filter(({ lessonId }) => lessonId !== id),
+      learningResources: learningResources.filter(({ lessonId }) => lessonId !== id),
+    });
+    discardMaterialDrafts(id);
     return { ok: true };
   },
 

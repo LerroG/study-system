@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { usePlannerDate } from "../components/plannerDateContext";
 import SessionOutcomeFields from "../components/sessions/SessionOutcomeFields";
+import SessionMaterials from "../components/lessons/SessionMaterials";
 import { useSessionClock } from "../components/sessions/useSessionClock";
 import { isReviewDue } from "../core/sessions/reviews";
 import { resolveStudyLesson } from "../core/sessions/targets";
@@ -49,6 +50,7 @@ function ActiveWorkspace({ session }: { session: ActiveSession }) {
       {session.needsTimeReview && <p className="plan-warning">
         Проверьте фактическое время. Восстановленный интервал мог включать время вне занятия.
       </p>}
+      {!finishing && <SessionMaterials session={session} />}
       {finishing ? (
         <form className="subject-form" onSubmit={save}>
           <h3>Итоги занятия</h3>

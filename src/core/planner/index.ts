@@ -36,13 +36,17 @@ interface ReviewContext {
   excludedLessonId?: string;
 }
 
-export function getEligibleSubjects(materials: EducationMaterials, reviews?: ReviewContext) {
-  const due = reviews?.schedules.toSorted((a, b) => compareText(a.dueDate, b.dueDate) || compareText(a.lessonId, b.lessonId))
+export function getDueReviewLessons(materials: EducationMaterials, reviews: ReviewContext) {
+  return reviews.schedules.toSorted((a, b) => compareText(a.dueDate, b.dueDate) || compareText(a.lessonId, b.lessonId))
     .flatMap(({ lessonId }) => {
       if (lessonId === reviews.excludedLessonId || !isReviewDue(lessonId, reviews.date, reviews.schedules, reviews.records)) return [];
       const target = resolveStudyLesson(materials, lessonId);
-      return target?.lesson.status === "completed" ? [target] : [];
-    }) ?? [];
+      return target?.lesson.status === "completed" && target.subject.isActive ? [target] : [];
+    });
+}
+
+export function getEligibleSubjects(materials: EducationMaterials, reviews?: ReviewContext) {
+  const due = reviews ? getDueReviewLessons(materials, reviews) : [];
   return materials.subjects.flatMap((subject) => {
     if (!subject.isActive) return [];
     const review = due.find((target) => target.subject.id === subject.id);

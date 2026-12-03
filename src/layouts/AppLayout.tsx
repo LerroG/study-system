@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Outlet } from "react-router";
 import EducationStorageGate from "../components/EducationStorageGate";
 import Header from "../components/Header";
@@ -12,7 +13,9 @@ function AppLayout() {
       <main className="study-system__content">
         <EducationStorageGate>
           <ActiveSessionBanner />
-          <Outlet />
+          <Suspense fallback={<p className="page-panel" role="status">Загрузка страницы…</p>}>
+            <Outlet />
+          </Suspense>
         </EducationStorageGate>
       </main>
     </div>

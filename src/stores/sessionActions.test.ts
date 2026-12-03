@@ -187,7 +187,7 @@ describe("sessions, planning, and reviews", () => {
     retryEducationSave();
     await readStoredEducationRecord();
     expect(useEducationSaveStatus.getState().status).toBe("saved");
-    expect(state().deleteLesson(lessonId).ok).toBe(true);
+    expect(state().deleteLesson(lessonId, true).ok).toBe(true);
     const restored = parseEducationBackup(serializeEducationBackup(state()));
     expect(restored.studySessions[0]).toMatchObject({ lessonTitle: "Дроби", reviewRecordId: input.id });
     expect(restored.reviewRecords).toHaveLength(1);
@@ -199,7 +199,10 @@ describe("sessions, planning, and reviews", () => {
     const task = data.dailyPlans[0].tasks[0];
     task.status = "completed";
     task.completedAt = data.dailyPlans[0].updatedAt;
-    const { studySessions: _sessions, activeSession: _active, reviewRecords: _records, reviewSchedules: _schedules, ...v2 } = data;
+    const {
+      studySessions: _sessions, activeSession: _active, reviewRecords: _records, reviewSchedules: _schedules,
+      lessonContents: _contents, lessonNotes: _notes, learningResources: _resources, ...v2
+    } = data;
     const migrated = parseEducationBackup(JSON.stringify({ schemaVersion: 2, exportedAt: start.toISOString(), data: v2 }));
     expect(migrated.studySessions).toEqual([]);
     expect(migrated.activeSession).toBeNull();

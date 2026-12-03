@@ -5,7 +5,7 @@ import { lessonStatusLabels, subjectPriorityLabels } from "../../utils/education
 import type { detectConflicts } from "../../core/curriculum/detectConflicts";
 
 function summarize(courses: CurriculumCourse[]) {
-  const counts = { modules: 0, lessons: 0, minutes: 0, not_started: 0, in_progress: 0, completed: 0 };
+  const counts = { modules: 0, lessons: 0, minutes: 0, not_started: 0, in_progress: 0, completed: 0, materials: 0, resources: 0 };
   for (const course of courses) {
     counts.modules += course.modules.length;
     for (const module of course.modules) {
@@ -13,6 +13,8 @@ function summarize(courses: CurriculumCourse[]) {
       for (const lesson of module.lessons) {
         counts.minutes += lesson.estimatedMinutes;
         counts[lesson.status ?? defaultCurriculumStatus]++;
+        if (Object.values(lesson.content ?? {}).some((text) => text?.trim())) counts.materials++;
+        counts.resources += lesson.resources?.length ?? 0;
       }
     }
   }
@@ -23,6 +25,8 @@ function Summary({ counts }: { counts: ReturnType<typeof summarize> }) {
   return (
     <p className="plan-muted">
       Блоки: {counts.modules} · Уроки: {counts.lessons} · ≈ {counts.minutes.toLocaleString("ru")} мин
+      <br />
+      Уроки с содержимым · {counts.materials} / {counts.lessons} · Ресурсы · {counts.resources}
       <br />
       {Object.entries(lessonStatusLabels).map(([status, label]) =>
         `${label}: ${counts[status as keyof typeof lessonStatusLabels]}`).join(" · ")}

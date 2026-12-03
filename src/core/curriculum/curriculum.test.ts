@@ -45,7 +45,7 @@ describe("curriculum validation", () => {
     ["{", /синтаксис JSON/],
     ["# Математика", /синтаксис JSON/],
     [JSON.stringify({ schemaVersion: 3, exportedAt: "2026-12-02", data: {} }), /резервная копия/],
-    [JSON.stringify({ ...curriculumExample, schemaVersion: 2 }), /schemaVersion/],
+    [JSON.stringify({ ...curriculumExample, schemaVersion: 3 }), /schemaVersion/],
     [JSON.stringify({ ...curriculumExample, format: "unknown" }), /format/],
     [JSON.stringify({ ...curriculumExample, subjects: "wrong" }), /subjects/],
     [JSON.stringify({ ...curriculumExample, subjects: [{ title: "  ", courses: [] }] }), /subjects\.0\.title/],

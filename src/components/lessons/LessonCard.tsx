@@ -8,6 +8,7 @@ import { formatPlanDate } from "../../utils/planner";
 import { sessionUrl } from "../../utils/sessions";
 import type { MoveDirection } from "../../utils/order";
 import OrderButtons from "../OrderButtons";
+import LessonLink from "./LessonLink";
 
 interface LessonCardProps {
   lesson: Lesson;
@@ -30,7 +31,7 @@ function LessonCard({ lesson, index, count, onMove, onStatusChange, onEdit, onDe
     <article className="lesson-card">
       <div className="lesson-card__heading">
         <span className={`lesson-card__indicator lesson-card__indicator--${lesson.status}`} aria-hidden="true" />
-        <strong>{index + 1}. {lesson.title}</strong>
+        <strong>{index + 1}. <LessonLink lessonId={lesson.id} title={lesson.title} /></strong>
         <OrderButtons label={`урок «${lesson.title}»`} index={index} count={count} onMove={onMove} />
       </div>
       {lesson.description && <p className="subject-card__description">{lesson.description}</p>}

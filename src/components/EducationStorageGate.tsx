@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useEducationSaveStatus } from "../storage/indexedDbStorage";
 import { restoreEducationData, retryEducationSave, useEducationSession } from "../stores/educationStore";
+import { useMaterialDrafts } from "../stores/materialDrafts";
 import EducationDataControls from "./EducationDataControls";
 import PlannerDay from "./PlannerDay";
 
@@ -21,15 +22,20 @@ function EducationStorageGate({ children }: { children: ReactNode }) {
       event.preventDefault();
       event.returnValue = true;
     }
-    function watchSave({ status }: ReturnType<typeof useEducationSaveStatus.getState>) {
-      if (status === "saving" || status === "error") window.addEventListener("beforeunload", preventLeaving);
+    function watchSave() {
+      const { status } = useEducationSaveStatus.getState();
+      if (status === "saving" || status === "error" || Object.keys(useMaterialDrafts.getState().drafts).length) {
+        window.addEventListener("beforeunload", preventLeaving);
+      }
       else window.removeEventListener("beforeunload", preventLeaving);
     }
 
-    watchSave(useEducationSaveStatus.getState());
+    watchSave();
     const unsubscribe = useEducationSaveStatus.subscribe(watchSave);
+    const unsubscribeDrafts = useMaterialDrafts.subscribe(watchSave);
     return () => {
       unsubscribe();
+      unsubscribeDrafts();
       window.removeEventListener("beforeunload", preventLeaving);
     };
   }, []);

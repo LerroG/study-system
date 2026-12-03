@@ -1,7 +1,11 @@
 import type { studyEntries } from "../../core/sessions";
 import { formatStudyTime, sessionResultLabels, sessionTypeLabels } from "../../utils/sessions";
+import { formatPlanDate } from "../../utils/planner";
+import LessonLink from "../lessons/LessonLink";
 
-export default function StudySessionList({ entries }: { entries: ReturnType<typeof studyEntries> }) {
+export default function StudySessionList({ entries, linkLessons = true }: {
+  entries: ReturnType<typeof studyEntries>; linkLessons?: boolean;
+}) {
   return (
     <ul className="plan-tasks" aria-label="Учебные занятия">
       {entries.toSorted((a, b) => b.session.createdAt - a.session.createdAt).map(({ session, date, seconds }) => (
@@ -9,7 +13,8 @@ export default function StudySessionList({ entries }: { entries: ReturnType<type
           <div className="plan-task__heading">
             <div>
               <p className="plan-muted">{session.subjectTitle} · {session.courseTitle} · {session.moduleTitle}</p>
-              <h4>{session.lessonTitle}</h4>
+              <h4>{linkLessons ? <LessonLink lessonId={session.lessonId} title={session.lessonTitle} tab="history" /> : session.lessonTitle}</h4>
+              {!linkLessons && <time dateTime={date}>{formatPlanDate(date)}</time>}
             </div>
             <strong>{formatStudyTime(seconds)}</strong>
           </div>

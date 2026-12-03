@@ -19,7 +19,10 @@ const data: Curriculum = {
   ...curriculumExample, subjects: [{
     title: "Статистика",
     courses: [{ title: "Распределения", modules: [{ title: "Введение", lessons: [
-      { title: "Частоты", estimatedMinutes: 20, status: "completed" },
+      {
+        title: "Частоты", estimatedMinutes: 20, status: "completed", content: { theory: "Абсолютная частота" },
+        resources: [{ title: "Таблица", url: "https://example.org/frequencies", type: "documentation" }],
+      },
       { title: "Гистограммы", estimatedMinutes: 30 },
     ] }] }],
   }],
@@ -69,6 +72,8 @@ describe("curriculum persistence and planner integration", () => {
     await Promise.resolve();
     expect(set).toHaveBeenCalledTimes(1);
     expect(state().courses).toEqual([]);
+    expect(state().lessonContents).toEqual([]);
+    expect(state().learningResources).toEqual([]);
     expect(await state().importCurriculum(data, options, preview())).toMatchObject({ ok: false });
     expect(state().createSubject({ title: "География", priority: "medium", description: "" }).ok).toBe(false);
 
@@ -77,11 +82,14 @@ describe("curriculum persistence and planner integration", () => {
     expect(result).toMatchObject({ ok: true, counts: { subjects: 1, courses: 1, modules: 1, lessons: 2 } });
     if (!result.ok) throw new Error(result.error);
     expect(set).toHaveBeenCalledTimes(1);
+    const imported = state().lessons.find(({ title }) => title === "Частоты")!;
+    expect(state().lessonContents).toMatchObject([{ lessonId: imported.id, theory: "Абсолютная частота" }]);
+    expect(state().learningResources).toMatchObject([{ lessonId: imported.id, type: "documentation" }]);
     expect(state().dailyPlans).toBe(before);
     expect(state().reviewSchedules).toEqual([]);
     expect(state().studySessions).toEqual([]);
     expect(state().reviewRecords).toEqual([]);
-    expect(persisted).toMatchObject({ version: 3, state: selectEducationData(state()) });
+    expect(persisted).toMatchObject({ version: 4, state: selectEducationData(state()) });
     expect(state().recalculateTodayPlan(true).ok).toBe(true);
     expect(state().dailyPlans[0].tasks).toMatchObject([{ lessonTitle: "Гистограммы", type: "study" }]);
 

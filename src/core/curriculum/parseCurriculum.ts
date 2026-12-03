@@ -12,13 +12,13 @@ export function validateCurriculum(value: unknown) {
       throw new Error("Это резервная копия. Для восстановления откройте настройки хранилища.");
     }
     if ("format" in value && value.format === curriculumFormat &&
-        "schemaVersion" in value && value.schemaVersion !== curriculumVersion) {
-      throw new Error(`Поле schemaVersion: поддерживается только версия ${curriculumVersion}.`);
+        "schemaVersion" in value && value.schemaVersion !== 1 && value.schemaVersion !== curriculumVersion) {
+      throw new Error(`Поле schemaVersion: поддерживаются версии 1 и ${curriculumVersion}.`);
     }
   }
 
   // Limit the number of records before Zod traverses the nested arrays.
-  const children = ["subjects", "courses", "modules", "lessons"];
+  const children = ["subjects", "courses", "modules", "lessons", "resources"];
   let count = 0;
   function countEntities(parent: unknown, level: number) {
     const key = children[level];

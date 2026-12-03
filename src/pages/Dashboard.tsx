@@ -1,11 +1,12 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
+import LessonLink from "../components/lessons/LessonLink";
 import PlanSummary from "../components/planner/PlanSummary";
 import PlanTasks from "../components/planner/PlanTasks";
 import { usePlannerDate } from "../components/plannerDateContext";
 import StudySessionList from "../components/sessions/StudySessionList";
-import { getEligibleSubjects, getTaskDuration } from "../core/planner";
+import { getDueReviewLessons, getEligibleSubjects, getTaskDuration } from "../core/planner";
 import { getWeekday } from "../core/planner/calendar";
 import { minutesPerDay } from "../core/planner/defaults";
 import { calculateDailyWorkload, getWorkloadEntries } from "../core/planner/workload";
@@ -15,6 +16,7 @@ import { getReviewContext } from "../stores/plannerState";
 import type { DailyPlan, EducationData, PlannedTask } from "../types";
 import { formatProgress, getLessonStatistics, getSubjectCourses, getSubjectLessons, getSubjectModules } from "../utils/education";
 import { formatPlanDate } from "../utils/planner";
+import { sessionUrl } from "../utils/sessions";
 
 function emptyPlanMessage(plan: DailyPlan, materials: EducationData, remainingSeconds: number) {
   if (plan.tasks.some(({ status }) => status === "pending")) return;
@@ -44,6 +46,7 @@ function TodayPlan({ plan }: { plan: DailyPlan }) {
   const hasOverride = Object.hasOwn(data.dailyOverrides, plan.date);
   const configuredLimit = data.dailyOverrides[plan.date] ?? data.plannerSettings.weeklySchedule[getWeekday(plan.date)];
   const { setTodayLimit, activeSession, recalculateTodayPlan, updatePlannedTask, startSession } = data;
+  const reviewQueue = getDueReviewLessons(data, getReviewContext(data, plan.date));
   const workload = calculateDailyWorkload(plan, getWorkloadEntries([plan], data.studySessions));
   const emptyMessage = emptyPlanMessage(plan, data, workload.remainingSeconds);
   const navigate = useNavigate();
@@ -109,6 +112,18 @@ function TodayPlan({ plan }: { plan: DailyPlan }) {
       {feedback.message && <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "subject-form__error" : undefined}>{feedback.message}</p>}
       {emptyMessage && <p className="plan-empty">{emptyMessage}</p>}
       <PlanTasks tasks={plan.tasks} onAction={taskAction} onStart={startTask} disabled={replacing || !!activeSession} />
+      {reviewQueue.length > 0 && <details className="lesson-disclosure">
+        <summary>Очередь повторений · {reviewQueue.length}</summary>
+        <ul className="plan-tasks">
+          {reviewQueue.map(({ lesson, course }) => (
+            <li className="plan-task" key={lesson.id}>
+              <h3><LessonLink lessonId={lesson.id} title={lesson.title} tab="review" /></h3>
+              <p className="plan-muted">{course.title}</p>
+              {!activeSession && !replacing && <Link className="page-link" to={sessionUrl(lesson.id, "review")}>Повторить</Link>}
+            </li>
+          ))}
+        </ul>
+      </details>}
       {!!workload.actual.length && (
         <section className="page-flow" aria-label="Сегодняшние занятия">
           <div className="planner-heading"><h3>Сегодняшние занятия</h3><Link className="page-link" to="/history">Вся история</Link></div>

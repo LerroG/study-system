@@ -21,9 +21,10 @@ export function getBackupFilename(date = new Date(), prefix = "study-system-back
 export function selectEducationData({
   subjects, courses, modules, lessons, plannerSettings, dailyOverrides, dailyPlans,
   studySessions, activeSession, reviewSchedules, reviewRecords,
+  lessonContents, lessonNotes, learningResources,
 }: EducationData): EducationData {
   return { subjects, courses, modules, lessons, plannerSettings, dailyOverrides, dailyPlans,
-    studySessions, activeSession, reviewSchedules, reviewRecords };
+    studySessions, activeSession, reviewSchedules, reviewRecords, lessonContents, lessonNotes, learningResources };
 }
 
 export function serializeEducationBackup(data: EducationData, date = new Date()): string {

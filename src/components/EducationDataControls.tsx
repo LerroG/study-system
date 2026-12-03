@@ -6,6 +6,7 @@ import { defaultPlannerSettings } from "../core/planner/defaults";
 import { describeDataError } from "../schemas/educationSchemas";
 import { readStoredEducationRecord } from "../storage/indexedDbStorage";
 import { emptyEducationData, useEducationSession, useEducationStore } from "../stores/educationStore";
+import { useMaterialDrafts } from "../stores/materialDrafts";
 import type { EducationData } from "../types";
 import { downloadEducationBackup, downloadJson, getBackupFilename, parseEducationBackup } from "../utils/backup";
 
@@ -50,6 +51,7 @@ function SettingsAction({ title, description, buttonLabel, onClick, disabled, ic
 
 function EducationDataControls({ recovery = false }: { recovery?: boolean }) {
   const replacing = useEducationSession((state) => state.replacing);
+  const hasDrafts = useMaterialDrafts((state) => Object.keys(state.drafts).length > 0);
   const active = useEducationStore((state) => !!state.activeSession);
   const hasData = useEducationStore(({ subjects, dailyPlans, dailyOverrides, plannerSettings, studySessions }) =>
     subjects.length > 0 || studySessions.length > 0 || dailyPlans.length > 1 || dailyPlans.some(({ tasks }) => tasks.length > 0) || Object.keys(dailyOverrides).length > 0
@@ -148,6 +150,7 @@ function EducationDataControls({ recovery = false }: { recovery?: boolean }) {
   const confirmation = replacement && (
     <section className="subject-form" aria-label="Подтверждение замены данных">
       <ConfirmationHeading>{replacementLabels[replacement.kind]}</ConfirmationHeading>
+      {hasDrafts && <p className="plan-warning">Замена данных удалит несохранённые черновики Markdown.</p>}
       {replacement.kind === "import" && (
         <dl className="subject-card__counts">
           <div><dt>Направления</dt><dd>{replacement.data.subjects.length}</dd></div>

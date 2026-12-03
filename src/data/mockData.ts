@@ -1,5 +1,6 @@
 import { emptyPlannerData } from "../core/planner/defaults";
 import { emptySessionData } from "../core/sessions";
+import { emptyLessonMaterials } from "../schemas/lessonMaterialSchemas";
 import type { Course, EducationData, Lesson, Module, Subject } from "../types";
 
 export const subjects: Subject[] = [
@@ -104,5 +105,14 @@ export const lessons = lessonGroups.flatMap<Lesson>(
 );
 
 export function createDemoEducationData(): EducationData {
-  return { subjects, courses, modules, lessons, ...emptyPlannerData(), ...emptySessionData() };
+  const date = "2026-01-01T00:00:00.000Z";
+  return {
+    subjects, courses, modules, lessons, ...emptyPlannerData(), ...emptySessionData(), ...emptyLessonMaterials(),
+    lessonContents: [{
+      lessonId: "algebra-1", createdAt: date, updatedAt: date,
+      theory: "## Сложение дробей\n\nПриведите дроби к общему знаменателю и сложите числители.\n\n$$\n\\frac{1}{2} + \\frac{1}{3} = \\frac{5}{6}\n$$",
+      practice: "1. Сложите $1/4$ и $1/6$.\n2. Сократите результат.",
+      review: "Как сложить дроби с разными знаменателями?",
+    }],
+  };
 }

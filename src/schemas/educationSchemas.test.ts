@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyPlannerData } from "../core/planner/defaults";
 import { emptySessionData } from "../core/sessions";
+import { emptyLessonMaterials } from "./lessonMaterialSchemas";
 import {
   courseSchema, educationDataSchema, lessonSchema, lessonStatusSchema, moduleSchema, prioritySchema, subjectSchema,
 } from "./educationSchemas";
@@ -16,11 +17,11 @@ function legacySnapshot(): EducationMaterials {
   };
 }
 
-const snapshot = () => ({ ...legacySnapshot(), ...emptyPlannerData(), ...emptySessionData() });
+const snapshot = () => ({ ...legacySnapshot(), ...emptyPlannerData(), ...emptySessionData(), ...emptyLessonMaterials() });
 
 describe("education schemas", () => {
   it("accepts an empty snapshot and allows the same ID in different groups", () => {
-    const empty = { subjects: [], courses: [], modules: [], lessons: [], ...emptyPlannerData(), ...emptySessionData() };
+    const empty = { subjects: [], courses: [], modules: [], lessons: [], ...emptyPlannerData(), ...emptySessionData(), ...emptyLessonMaterials() };
     expect(educationDataSchema.parse(empty)).toEqual(empty);
     expect(educationDataSchema.parse(snapshot())).toEqual(snapshot());
   });
@@ -90,7 +91,7 @@ describe("education backups", () => {
   it("round-trips the snapshot and leaves computed fields and actions out of the backup", () => {
     const data = { ...snapshot(), extra: { progress: 100 }, toggle: () => {} };
     const serialized = serializeEducationBackup(data, new Date(exportedAt));
-    expect(JSON.parse(serialized)).toEqual({ schemaVersion: 3, exportedAt, data: snapshot() });
+    expect(JSON.parse(serialized)).toEqual({ schemaVersion: 4, exportedAt, data: snapshot() });
     expect(parseEducationBackup(serialized)).toEqual(snapshot());
     expect(getBackupFilename(new Date(2026, 10, 30, 7, 5))).toBe("study-system-backup-2026-11-30-0705.json");
   });
@@ -107,7 +108,7 @@ describe("education backups", () => {
     expect(data).toEqual(snapshot());
   });
 
-  it.each([0, 4])("rejects unsupported version %s", (schemaVersion) => {
+  it.each([0, 5])("rejects unsupported version %s", (schemaVersion) => {
     expect(() => parseEducationBackup(JSON.stringify({ schemaVersion, exportedAt, data: snapshot() })))
       .toThrow(`Версия данных ${schemaVersion} не поддерживается`);
   });

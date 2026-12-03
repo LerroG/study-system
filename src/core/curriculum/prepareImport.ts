@@ -1,7 +1,9 @@
 import {
   defaultCurriculumPriority, defaultCurriculumStatus,
 } from "../../schemas/curriculumSchemas";
-import { educationMaterialsSchema } from "../../schemas/educationSchemas";
+import { curriculumMaterialsSchema } from "../../schemas/educationSchemas";
+import { emptyLessonMaterials } from "../../schemas/lessonMaterialSchemas";
+import type { LessonMaterials } from "../../schemas/lessonMaterialSchemas";
 import type { EducationMaterials } from "../../types";
 import type { CurriculumImportOptions } from "../../types/curriculum";
 import { detectConflicts } from "./detectConflicts";
@@ -9,10 +11,11 @@ import { validateCurriculum } from "./parseCurriculum";
 
 export function prepareImport(
   document: unknown,
-  existing: EducationMaterials,
+  existing: EducationMaterials & Partial<LessonMaterials>,
   options: CurriculumImportOptions,
   expectedPreview: string,
   createId: () => string = () => crypto.randomUUID(),
+  now = new Date().toISOString(),
 ) {
   const curriculum = validateCurriculum(document);
   const resolutions = detectConflicts(curriculum, existing, options);
@@ -23,7 +26,7 @@ export function prepareImport(
     throw new Error("Выберите целевое направление для каждой включённой записи.");
   }
 
-  const added: EducationMaterials = { subjects: [], courses: [], modules: [], lessons: [] };
+  const added: EducationMaterials & LessonMaterials = { subjects: [], courses: [], modules: [], lessons: [], ...emptyLessonMaterials() };
   curriculum.subjects.forEach((subject, subjectIndex) => {
     const row = resolutions[subjectIndex];
     if (!row.include || !row.destination) return;
@@ -42,11 +45,21 @@ export function prepareImport(
       course.modules.forEach((module, order) => {
         const moduleId = createId();
         added.modules.push({ id: moduleId, courseId, title: module.title, order });
-        module.lessons.forEach((lesson, order) => {
+        module.lessons.forEach(({ content, resources, ...lesson }, order) => {
+          const lessonId = createId();
           added.lessons.push({
-            ...lesson, id: createId(), moduleId, order,
+            ...lesson, id: lessonId, moduleId, order,
             status: (options.preserveStatuses ? lesson.status : undefined) ?? defaultCurriculumStatus,
           });
+          if (content && Object.values(content).some((text) => text?.trim())) {
+            added.lessonContents.push({
+              lessonId, theory: content.theory ?? "", practice: content.practice ?? "", review: content.review ?? "",
+              createdAt: now, updatedAt: now,
+            });
+          }
+          for (const resource of resources ?? []) {
+            added.learningResources.push({ ...resource, id: createId(), lessonId, createdAt: now });
+          }
         });
       });
     });
@@ -58,7 +71,10 @@ export function prepareImport(
     courses: [...existing.courses, ...added.courses],
     modules: [...existing.modules, ...added.modules],
     lessons: [...existing.lessons, ...added.lessons],
+    lessonContents: [...(existing.lessonContents ?? []), ...added.lessonContents],
+    lessonNotes: existing.lessonNotes ?? [],
+    learningResources: [...(existing.learningResources ?? []), ...added.learningResources],
   };
-  educationMaterialsSchema.parse(materials);
+  curriculumMaterialsSchema.parse(materials);
   return { materials, added };
 }

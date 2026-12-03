@@ -20,6 +20,7 @@ function CurriculumExportForm({ subjectId, courseId }: { subjectId: string | nul
   const [selection, setSelection] = useState(() => new Set(subjectId === null ? [] : [subjectId]));
   const [format, setFormat] = useState<CurriculumExportFormat>("json");
   const [includeStatuses, setIncludeStatuses] = useState(false);
+  const [includeMaterials, setIncludeMaterials] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const canExport = scope === "course" ? !!course : subjects.some(({ id }) => scope === "all" || selection.has(id));
@@ -31,8 +32,8 @@ function CurriculumExportForm({ subjectId, courseId }: { subjectId: string | nul
       const curriculum = exportCurriculum(useEducationStore.getState(), {
         courseId: scope === "course" ? courseId ?? undefined : undefined,
         subjectIds: scope === "subjects" ? selection : undefined,
-      }, includeStatuses);
-      const contents = serializeCurriculum(curriculum, format);
+      }, includeStatuses, format === "md" || (format === "json" && includeMaterials));
+      const contents = serializeCurriculum(curriculum, format, format === "md");
       if (copy) await navigator.clipboard.writeText(contents);
       else downloadText(contents, `study-system-curriculum.${format}`, formats[format].mime);
       setNotice(copy ? "Экспорт скопирован." : "Скачивание файла началось.");
@@ -85,6 +86,12 @@ function CurriculumExportForm({ subjectId, courseId }: { subjectId: string | nul
         <input type="checkbox" checked={includeStatuses} onChange={(event) => setIncludeStatuses(event.target.checked)} />
         Включить статусы прохождения
       </label>
+      {format === "json" && (
+        <label className="curriculum-check">
+          <input type="checkbox" checked={includeMaterials} onChange={(event) => setIncludeMaterials(event.target.checked)} />
+          Включить учебное содержимое и публичные ресурсы
+        </label>
+      )}
       <div className="entity-actions">
         <button className="subject-button subject-button--primary" type="button" disabled={!canExport}
           onClick={() => deliver(false)}>Сохранить файл</button>

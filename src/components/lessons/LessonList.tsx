@@ -4,6 +4,7 @@ import type { Lesson, LessonFormData, LessonStatus } from "../../types";
 import type { MoveDirection } from "../../utils/order";
 import LessonCard from "./LessonCard";
 import LessonForm from "./LessonForm";
+import { useMaterialDrafts } from "../../stores/materialDrafts";
 
 interface LessonListProps {
   moduleId: string;
@@ -26,8 +27,17 @@ function LessonList({ moduleId, lessons }: LessonListProps) {
   }
 
   function handleDelete(lesson: Lesson) {
-    if (!window.confirm(`Удалить урок «${lesson.title}»?`)) return;
-    const result = deleteLesson(lesson.id);
+    const { lessonNotes, lessonContents, learningResources } = useEducationStore.getState();
+    const own = (item: { lessonId: string }) => item.lessonId === lesson.id;
+    const materials = [
+      lessonContents.some(own) && "теория, практика или материалы повторения",
+      lessonNotes.some(own) && "личный конспект",
+      learningResources.some(own) && "ресурсы",
+      !!useMaterialDrafts.getState().drafts[lesson.id] && "несохранённые черновики",
+    ].filter(Boolean);
+    const warning = materials.length ? `\n\nВместе с уроком будут удалены ${materials.join(", ")}.` : "";
+    if (!window.confirm(`Удалить урок «${lesson.title}»?${warning}`)) return;
+    const result = deleteLesson(lesson.id, materials.length > 0);
     if (result.ok === false) {
       window.alert(result.error);
       return;

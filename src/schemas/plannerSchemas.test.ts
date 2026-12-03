@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyPlannerData } from "../core/planner/defaults";
 import { emptySessionData } from "../core/sessions";
+import { emptyLessonMaterials } from "./lessonMaterialSchemas";
 import { educationDataSchema } from "./educationSchemas";
 import { dailyPlanSchema, plannerSettingsSchema } from "./plannerSchemas";
 
@@ -14,7 +15,10 @@ const plan = { date: "2026-12-01", limitMinutes: 15, tasks: [task], createdAt: t
 
 describe("planner schemas", () => {
   it("validates historical snapshots independently of live lesson links", () => {
-    const data = { subjects: [], courses: [], modules: [], lessons: [], ...emptyPlannerData(), ...emptySessionData(), dailyPlans: [plan] };
+    const data = {
+      subjects: [], courses: [], modules: [], lessons: [],
+      ...emptyPlannerData(), ...emptySessionData(), ...emptyLessonMaterials(), dailyPlans: [plan],
+    };
     expect(educationDataSchema.safeParse(data).success).toBe(true);
     expect(educationDataSchema.safeParse({ ...data, dailyPlans: [plan, plan] }).success).toBe(false);
     expect(educationDataSchema.safeParse({ ...data, dailyOverrides: { "2026-02-30": 10 } }).success).toBe(false);

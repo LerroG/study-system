@@ -3,6 +3,7 @@ import { plannerDataFields } from "./plannerSchemas";
 import { sessionDataFields } from "./sessionSchemas";
 import { dateInTimeZone } from "../core/sessions";
 import { resolveStudyLesson } from "../core/sessions/targets";
+import { checkLessonMaterials, lessonMaterialFields } from "./lessonMaterialSchemas";
 
 const nonBlankString = z.string().refine((value) => value.trim().length > 0, "Значение не должно быть пустым");
 const orderSchema = z.number().int().nonnegative();
@@ -111,8 +112,10 @@ function checkEducationMaterials({ subjects, courses, modules, lessons }: Educat
 }
 
 export const educationMaterialsSchema = z.strictObject(educationMaterials).superRefine(checkEducationMaterials);
+export const curriculumMaterialsSchema = z.strictObject({ ...educationMaterials, ...lessonMaterialFields })
+  .superRefine(checkEducationMaterials).superRefine(checkLessonMaterials);
 export const educationVersion2Schema = z.strictObject({ ...educationMaterials, ...plannerDataFields }).superRefine(checkEducationMaterials);
-export const educationDataSchema = z.strictObject({ ...educationMaterials, ...plannerDataFields, ...sessionDataFields })
+export const educationVersion3Schema = z.strictObject({ ...educationMaterials, ...plannerDataFields, ...sessionDataFields })
   .superRefine(checkEducationMaterials)
   .superRefine((data, context) => {
     function issue(path: (string | number)[], message: string) {
@@ -170,6 +173,8 @@ export const educationDataSchema = z.strictObject({ ...educationMaterials, ...pl
       checkTask(active, ["activeSession", "plannedTaskId"]);
     }
   });
+
+export const educationDataSchema = educationVersion3Schema.safeExtend(lessonMaterialFields).superRefine(checkLessonMaterials);
 
 export type Priority = z.infer<typeof prioritySchema>;
 export type LessonStatus = z.infer<typeof lessonStatusSchema>;

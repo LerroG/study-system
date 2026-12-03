@@ -13,7 +13,10 @@ export const curriculumExample: Curriculum = {
       title: "Линейная алгебра",
       modules: [{
         title: "Векторы",
-        lessons: [{ title: "Сложение векторов", estimatedMinutes: 25 }],
+        lessons: [{
+          title: "Сложение векторов", estimatedMinutes: 25,
+          content: { theory: "Координаты векторов складывают покомпонентно.", practice: "Сложи (1, 2) и (3, 4)." },
+        }],
       }],
     }],
   }],
@@ -33,11 +36,15 @@ export const curriculumAiInstruction = `Подготовь учебную про
 - description (строка) у направления, программы и урока.
 - priority у направления: ${prioritySchema.options.join(", ")}. По умолчанию ${defaultCurriculumPriority}.
 - status у урока: ${lessonStatusSchema.options.join(", ")}. По умолчанию ${defaultCurriculumStatus}.
+- content у урока: объект с необязательными строками theory, practice и review в Markdown.
+- resources у урока: массив объектов с title, url (HTTP или HTTPS), type (website, book, video, documentation, other)
+  и необязательным description. Добавляй только известные публичные ссылки.
 
 Названия должны быть непустыми. Размести блоки и уроки в порядке прохождения, от предпосылок к более сложным темам.
 Укажи реалистичную ориентировочную продолжительность каждого урока положительным целым числом минут.
 Не добавляй внутренние идентификаторы, поля порядка или другие поля вне схемы.
 Не выдумывай прогресс, фактическое время занятий и историю. Указывай status только при наличии сведений от пользователя.
+Не добавляй личные конспекты, ссылки на личные чаты и заметки сессий.
 
 Пример:
 ${JSON.stringify(curriculumExample, null, 2)}`;

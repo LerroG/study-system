@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import type { PlannedTask, PlannedTaskStatus, PlannedTaskType } from "../../types";
 import type { PlannedTaskAction } from "../../stores/educationStore";
 import { sessionUrl } from "../../utils/sessions";
+import LessonLink from "../lessons/LessonLink";
 
 const statusLabels: Record<PlannedTaskStatus, string> = {
   pending: "Ожидает",
@@ -33,7 +34,7 @@ function TaskCard({ task, past, disabled, onAction, onStart }: Omit<Props, "task
       <div className="plan-task__heading">
         <div>
           <p className="plan-muted">{task.subjectTitle} · {task.courseTitle}</p>
-          <h3>{task.lessonTitle}</h3>
+          <h3><LessonLink lessonId={task.lessonId} title={task.lessonTitle} tab={type === "review" ? "review" : undefined} /></h3>
         </div>
         <span className={`plan-task__status plan-task__status--${task.status}`}>{status}</span>
       </div>

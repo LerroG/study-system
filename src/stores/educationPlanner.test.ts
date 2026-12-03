@@ -42,7 +42,7 @@ describe("planner persistence and actions", () => {
     useEducationSession.setState({ status: "loading" });
     await restoreEducationData();
     const persisted = await readStoredEducationRecord();
-    expect(persisted).toMatchObject({ version: 3, state: { plannerSettings: defaultPlannerSettings(), dailyOverrides: {} } });
+    expect(persisted).toMatchObject({ version: 4, state: { plannerSettings: defaultPlannerSettings(), dailyOverrides: {} } });
     expect(state().dailyPlans).toHaveLength(1);
     expect(planFor().tasks).toHaveLength(2);
     const original = structuredClone(planFor());
