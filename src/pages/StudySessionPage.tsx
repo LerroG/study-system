@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { usePlannerDate } from "../components/plannerDateContext";
@@ -10,6 +10,8 @@ import { resolveStudyLesson } from "../core/sessions/targets";
 import { useEducationStore } from "../stores/educationStore";
 import type { ActiveSession, DailyPlan, StudySessionType } from "../types";
 import { formatSessionClock, readSessionOutcome, sessionStatusLabels, sessionTypeLabels, sessionUrl } from "../utils/sessions";
+
+const AssistantPanel = lazy(() => import("../components/assistant/AssistantPanel"));
 
 function findTask(plan: DailyPlan | undefined, lessonId: string, type: StudySessionType) {
   return plan?.tasks.find((task) => task.status === "pending" && task.lessonId === lessonId
@@ -51,6 +53,7 @@ function ActiveWorkspace({ session }: { session: ActiveSession }) {
         Проверьте фактическое время. Восстановленный интервал мог включать время вне занятия.
       </p>}
       {!finishing && <SessionMaterials session={session} />}
+      <Suspense fallback={null}><AssistantPanel lessonId={session.lessonId} inWorkspace /></Suspense>
       {finishing ? (
         <form className="subject-form" onSubmit={save}>
           <h3>Итоги занятия</h3>

@@ -12,7 +12,7 @@ import { minutesPerDay } from "../core/planner/defaults";
 import { calculateDailyWorkload, getWorkloadEntries } from "../core/planner/workload";
 import { useEducationSession, useEducationStore } from "../stores/educationStore";
 import type { PlannedTaskAction } from "../stores/educationStore";
-import { getReviewContext } from "../stores/plannerState";
+import { getReviewContext } from "../core/planner/state";
 import type { DailyPlan, EducationData, PlannedTask } from "../types";
 import { formatProgress, getLessonStatistics, getSubjectCourses, getSubjectLessons, getSubjectModules } from "../utils/education";
 import { formatPlanDate } from "../utils/planner";

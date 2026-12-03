@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { validSegments } from "../core/sessions";
 import { isReviewGrade } from "../core/sessions/reviews";
+import { sessionReflectionSchema } from "./assistantSchemas";
 
 const id = z.string().refine((value) => value.trim().length > 0, "Значение не должно быть пустым.");
 const date = z.iso.date();
@@ -37,6 +38,7 @@ export const sessionOutcomeSchema = z.strictObject({
   result: sessionResult,
   difficulty: z.number().int().min(1).max(5).optional(),
   notes: z.string().optional(),
+  ...sessionReflectionSchema.shape,
 });
 
 const activeSessionSchema = z.strictObject({

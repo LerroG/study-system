@@ -1,5 +1,6 @@
 import { emptyPlannerData } from "../core/planner/defaults";
 import { emptySessionData } from "../core/sessions";
+import { emptyAssistantData } from "../schemas/assistantSchemas";
 import { emptyLessonMaterials } from "../schemas/lessonMaterialSchemas";
 import type { Course, EducationData, Lesson, Module, Subject } from "../types";
 
@@ -107,7 +108,7 @@ export const lessons = lessonGroups.flatMap<Lesson>(
 export function createDemoEducationData(): EducationData {
   const date = "2026-01-01T00:00:00.000Z";
   return {
-    subjects, courses, modules, lessons, ...emptyPlannerData(), ...emptySessionData(), ...emptyLessonMaterials(),
+    subjects, courses, modules, lessons, ...emptyPlannerData(), ...emptySessionData(), ...emptyLessonMaterials(), ...emptyAssistantData(),
     lessonContents: [{
       lessonId: "algebra-1", createdAt: date, updatedAt: date,
       theory: "## Сложение дробей\n\nПриведите дроби к общему знаменателю и сложите числители.\n\n$$\n\\frac{1}{2} + \\frac{1}{3} = \\frac{5}{6}\n$$",

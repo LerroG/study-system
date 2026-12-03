@@ -90,3 +90,26 @@
   padding-inline: 0.9rem;
   border-inline-start: 3px solid currentColor;
 }
+
+.assistant-panel,
+.assistant-review,
+.assistant-material {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.assistant-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+
+.assistant-material {
+  border-block-start: 1px solid rgba(125, 125, 125, 0.4);
+  padding-block: 0.75rem;
+}
+
+.assistant-panel fieldset {
+  min-inline-size: 0;
+}

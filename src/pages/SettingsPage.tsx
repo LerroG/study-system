@@ -1,4 +1,5 @@
 import EducationDataControls from "../components/EducationDataControls";
+import TeachingInstructionsForm from "../components/assistant/TeachingInstructionsForm";
 import CurriculumLinks from "../components/curriculum/CurriculumLinks";
 import PlannerSettingsForm from "../components/planner/PlannerSettingsForm";
 import { useEducationSaveStatus } from "../storage/indexedDbStorage";
@@ -25,6 +26,7 @@ function SettingsPage() {
       <h2 id="settings-heading">Настройки</h2>
 
       <PlannerSettingsForm />
+      <TeachingInstructionsForm scope={{ type: "global" }} />
 
       <section className="settings-section" aria-labelledby="settings-curriculum-heading">
         <h3 id="settings-curriculum-heading">Обмен учебными программами</h3>

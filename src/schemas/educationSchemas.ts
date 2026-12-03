@@ -4,6 +4,7 @@ import { sessionDataFields } from "./sessionSchemas";
 import { dateInTimeZone } from "../core/sessions";
 import { resolveStudyLesson } from "../core/sessions/targets";
 import { checkLessonMaterials, lessonMaterialFields } from "./lessonMaterialSchemas";
+import { assistantDataFields } from "./assistantSchemas";
 
 const nonBlankString = z.string().refine((value) => value.trim().length > 0, "Значение не должно быть пустым");
 const orderSchema = z.number().int().nonnegative();
@@ -174,7 +175,35 @@ export const educationVersion3Schema = z.strictObject({ ...educationMaterials, .
     }
   });
 
-export const educationDataSchema = educationVersion3Schema.safeExtend(lessonMaterialFields).superRefine(checkLessonMaterials);
+export const educationVersion4Schema = educationVersion3Schema.safeExtend(lessonMaterialFields).superRefine(checkLessonMaterials);
+export const educationDataSchema = educationVersion4Schema.safeExtend(assistantDataFields).superRefine((data, context) => {
+  const issue = (path: (number | string)[], message: string) => context.addIssue({ code: "custom", path, message });
+  for (const group of ["subjects", "courses"] as const) {
+    const ids = new Set(data[group].map(({ id }) => id));
+    const seen = new Set<string>();
+    for (const [index, instruction] of data.teachingInstructions[group].entries()) {
+      if (!ids.has(instruction.id) || seen.has(instruction.id)) {
+        issue(["teachingInstructions", group, index, "id"], "Ссылка на отсутствующую или повторяющуюся запись.");
+      }
+      seen.add(instruction.id);
+    }
+  }
+  const requestIds = new Set<string>();
+  const appliedSessions = new Set<string>();
+  const sessions = new Map(data.studySessions.map((session) => [session.id, session]));
+  for (const [index, exchange] of data.assistantExchanges.entries()) {
+    if (requestIds.has(exchange.requestId)) issue(["assistantExchanges", index, "requestId"], "Идентификатор запроса повторяется.");
+    requestIds.add(exchange.requestId);
+    if (!exchange.appliedSessionId) continue;
+    const session = sessions.get(exchange.appliedSessionId);
+    if (!session || session.lessonId !== exchange.lessonId || (session.type === "review") !== (exchange.mode === "review")
+      || (exchange.sessionId && exchange.sessionId !== session.id) || session.plannedTaskId !== exchange.plannedTaskId
+      || session.plannedDate !== exchange.plannedDate || appliedSessions.has(session.id)) {
+      issue(["assistantExchanges", index, "appliedSessionId"], "Нет соответствующего сохранённого занятия или результат уже связан с другим запросом.");
+    }
+    appliedSessions.add(exchange.appliedSessionId);
+  }
+});
 
 export type Priority = z.infer<typeof prioritySchema>;
 export type LessonStatus = z.infer<typeof lessonStatusSchema>;

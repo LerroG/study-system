@@ -89,7 +89,7 @@ describe("curriculum persistence and planner integration", () => {
     expect(state().reviewSchedules).toEqual([]);
     expect(state().studySessions).toEqual([]);
     expect(state().reviewRecords).toEqual([]);
-    expect(persisted).toMatchObject({ version: 4, state: selectEducationData(state()) });
+    expect(persisted).toMatchObject({ version: 5, state: selectEducationData(state()) });
     expect(state().recalculateTodayPlan(true).ok).toBe(true);
     expect(state().dailyPlans[0].tasks).toMatchObject([{ lessonTitle: "Гистограммы", type: "study" }]);
 

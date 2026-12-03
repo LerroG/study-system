@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyPlannerData } from "../core/planner/defaults";
 import { emptySessionData } from "../core/sessions";
 import { emptyLessonMaterials } from "./lessonMaterialSchemas";
+import { emptyAssistantData } from "./assistantSchemas";
 import { educationDataSchema } from "./educationSchemas";
 import { dailyPlanSchema, plannerSettingsSchema } from "./plannerSchemas";
 
@@ -17,7 +18,7 @@ describe("planner schemas", () => {
   it("validates historical snapshots independently of live lesson links", () => {
     const data = {
       subjects: [], courses: [], modules: [], lessons: [],
-      ...emptyPlannerData(), ...emptySessionData(), ...emptyLessonMaterials(), dailyPlans: [plan],
+      ...emptyPlannerData(), ...emptySessionData(), ...emptyLessonMaterials(), ...emptyAssistantData(), dailyPlans: [plan],
     };
     expect(educationDataSchema.safeParse(data).success).toBe(true);
     expect(educationDataSchema.safeParse({ ...data, dailyPlans: [plan, plan] }).success).toBe(false);

@@ -201,7 +201,8 @@ describe("sessions, planning, and reviews", () => {
     task.completedAt = data.dailyPlans[0].updatedAt;
     const {
       studySessions: _sessions, activeSession: _active, reviewRecords: _records, reviewSchedules: _schedules,
-      lessonContents: _contents, lessonNotes: _notes, learningResources: _resources, ...v2
+      lessonContents: _contents, lessonNotes: _notes, learningResources: _resources,
+      teachingInstructions: _instructions, assistantExchanges: _exchanges, ...v2
     } = data;
     const migrated = parseEducationBackup(JSON.stringify({ schemaVersion: 2, exportedAt: start.toISOString(), data: v2 }));
     expect(migrated.studySessions).toEqual([]);

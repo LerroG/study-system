@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import LessonResources from "../components/lessons/LessonResources";
 import MarkdownEditor from "../components/lessons/MarkdownEditor";
@@ -13,6 +14,8 @@ import { useEducationStore } from "../stores/educationStore";
 import { lessonStatusLabels } from "../utils/education";
 import { formatPlanDate } from "../utils/planner";
 import { formatStudyTime, sessionResultLabels, sessionUrl } from "../utils/sessions";
+
+const AssistantPanel = lazy(() => import("../components/assistant/AssistantPanel"));
 
 const tabs: Record<LessonTab, string> = {
   ...markdownSectionLabels, resources: "Ресурсы", history: "История",
@@ -95,6 +98,7 @@ export default function LessonDetailsPage() {
         <summary>Экспорт материалов урока</summary>
         <MarkdownExport key={id} contents={`${lessonMarkdownHeader(target)}\n\n${exported}\n`} filename="lesson-materials.md" />
       </details>}
+      <Suspense fallback={null}><AssistantPanel key={id} lessonId={id} /></Suspense>
     </section>
   );
 }

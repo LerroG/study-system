@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { reconcileExchanges } from "../core/assistant/exchange";
 import { getLocalDate } from "../core/planner/calendar";
 import { pauseImportedSession } from "../core/sessions";
 import { educationSchemaVersion, migrateEducationData } from "../storage/migrations";
@@ -22,9 +23,11 @@ export function selectEducationData({
   subjects, courses, modules, lessons, plannerSettings, dailyOverrides, dailyPlans,
   studySessions, activeSession, reviewSchedules, reviewRecords,
   lessonContents, lessonNotes, learningResources,
+  teachingInstructions, assistantExchanges,
 }: EducationData): EducationData {
   return { subjects, courses, modules, lessons, plannerSettings, dailyOverrides, dailyPlans,
-    studySessions, activeSession, reviewSchedules, reviewRecords, lessonContents, lessonNotes, learningResources };
+    studySessions, activeSession, reviewSchedules, reviewRecords, lessonContents, lessonNotes, learningResources,
+    teachingInstructions, assistantExchanges };
 }
 
 export function serializeEducationBackup(data: EducationData, date = new Date()): string {
@@ -48,7 +51,8 @@ export function parseEducationBackup(contents: string): EducationData {
   const activeSession = snapshot.activeSession
     ? pauseImportedSession(snapshot.activeSession, Date.parse(exportedAt))
     : null;
-  return { ...snapshot, activeSession };
+  const restored = { ...snapshot, activeSession };
+  return { ...restored, assistantExchanges: reconcileExchanges(restored, new Date()) };
 }
 
 export function downloadJson(contents: string, filename: string): void {

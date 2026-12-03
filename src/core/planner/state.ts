@@ -1,6 +1,6 @@
-import { generateDailyPlan, getPendingLesson } from "../core/planner";
-import { getLocalDate, getWeekday } from "../core/planner/calendar";
-import type { DailyPlan, EducationData, EducationMaterials, PlannedTask } from "../types";
+import { generateDailyPlan, getPendingLesson } from "./index";
+import { getLocalDate, getWeekday } from "./calendar";
+import type { DailyPlan, EducationData, EducationMaterials, PlannedTask } from "../../types";
 
 export function getReviewContext(data: EducationData, date: string) {
   return { date, schedules: data.reviewSchedules, records: data.reviewRecords, excludedLessonId: data.activeSession?.lessonId };

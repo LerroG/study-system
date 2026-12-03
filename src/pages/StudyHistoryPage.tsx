@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import StudySessionList from "../components/sessions/StudySessionList";
 import { getSessionStatistics, studyEntries } from "../core/sessions";
 import { useEducationSaveStatus } from "../storage/indexedDbStorage";
@@ -8,6 +8,7 @@ import { formatPlanDate } from "../utils/planner";
 import { formatStudyTime } from "../utils/sessions";
 
 export default function StudyHistoryPage() {
+  const location = useLocation();
   const sessions = useEducationStore((state) => state.studySessions);
   const saving = useEducationSaveStatus((state) => state.status === "saving");
   const [periodStart, setPeriodStart] = useState("");
@@ -29,6 +30,7 @@ export default function StudyHistoryPage() {
         <Link className="page-link" to="/session/manual">Записать занятие вручную</Link>
       </div>
       {saving && <p role="status">Запись в IndexedDB…</p>}
+      {location.state?.assistantSaved === true && <p role="status">Результат занятия и выбранные материалы сохранены.</p>}
       <div className="subject-form session-filters">
         <label className="subject-form__field">Период с
           <input type="date" value={periodStart} max={periodEnd || undefined} onChange={(event) => setPeriodStart(event.target.value)} />

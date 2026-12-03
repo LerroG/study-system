@@ -1,3 +1,5 @@
+import type { SessionReflection } from "../../types/assistant";
+
 export type StudySessionType = "study" | "review";
 export type StudySessionStatus = "running" | "paused" | "finishing";
 export type StudySessionSource = "timer" | "manual";
@@ -35,7 +37,7 @@ export interface ActiveSession extends SessionTarget {
   needsTimeReview: boolean;
 }
 
-export interface StudySession extends SessionTarget {
+export interface StudySession extends SessionTarget, SessionReflection {
   id: string;
   source: StudySessionSource;
   studyDate: string;
@@ -51,7 +53,7 @@ export interface StudySession extends SessionTarget {
   createdAt: number;
 }
 
-export interface SessionOutcome {
+export interface SessionOutcome extends SessionReflection {
   durationSeconds: number;
   result: StudySessionResult;
   difficulty?: number;

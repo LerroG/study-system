@@ -3,6 +3,8 @@ import { formatStudyTime, sessionResultLabels, sessionTypeLabels } from "../../u
 import { formatPlanDate } from "../../utils/planner";
 import LessonLink from "../lessons/LessonLink";
 
+const reflectionSections = { coveredTopics: "Изученные темы", mistakes: "Ошибки", nextSteps: "Дальнейшие шаги" } as const;
+
 export default function StudySessionList({ entries, linkLessons = true }: {
   entries: ReturnType<typeof studyEntries>; linkLessons?: boolean;
 }) {
@@ -21,6 +23,14 @@ export default function StudySessionList({ entries, linkLessons = true }: {
           <p>{sessionTypeLabels[session.type]} · {sessionResultLabels[session.result]} · {session.source === "timer" ? "Таймер" : "Вручную"}</p>
           {session.difficulty && <p>Сложность {session.difficulty} из 5</p>}
           {session.notes && <p className="subject-card__description">{session.notes}</p>}
+          {session.summary && <p className="subject-card__description"><strong>Итоги · </strong>{session.summary}</p>}
+          {(Object.keys(reflectionSections) as (keyof typeof reflectionSections)[]).map((section) => {
+            const items = session[section];
+            return items?.length ? <div key={section}>
+              <strong>{reflectionSections[section]}</strong>
+              <ul>{items.map((item, index) => <li key={index}>{item}</li>)}</ul>
+            </div> : null;
+          })}
         </li>
       ))}
     </ul>

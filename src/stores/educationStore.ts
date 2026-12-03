@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { StateCreator } from "zustand";
 import { persist } from "zustand/middleware";
+import { reconcileExchanges } from "../core/assistant/exchange";
 import { prepareImport } from "../core/curriculum/prepareImport";
 import { getPendingLesson } from "../core/planner";
 import { getLocalDate } from "../core/planner/calendar";
@@ -8,6 +9,7 @@ import { defaultPlannerSettings, emptyPlannerData } from "../core/planner/defaul
 import { emptySessionData, flagRestoredSession, pauseImportedSession } from "../core/sessions";
 import { nextReviewSchedule } from "../core/sessions/reviews";
 import { describeDataError, educationDataSchema, prioritySchema } from "../schemas/educationSchemas";
+import { emptyAssistantData } from "../schemas/assistantSchemas";
 import { dailyLimitSchema, plannerSettingsSchema } from "../schemas/plannerSchemas";
 import { emptyLessonMaterials } from "../schemas/lessonMaterialSchemas";
 import { acquireEducationStorageLock, educationStorageKey, indexedDbStorage, useEducationSaveStatus } from "../storage/indexedDbStorage";
@@ -21,9 +23,11 @@ import { selectEducationData } from "../utils/backup";
 import { lessonStatusLabels } from "../utils/education";
 import { appendOrderedItem, moveOrderedItem, removeOrderedItem } from "../utils/order";
 import type { MoveDirection } from "../utils/order";
-import { applyMaterialsChange, buildDailyPlan, ensureTodayPlans, getReviewContext, planUpdateTimestamp, regenerateToday, replaceDailyPlan } from "./plannerState";
-import { activeSessionError, createSessionActions, getReviewScheduleChanges } from "./sessionActions";
+import { applyMaterialsChange, buildDailyPlan, ensureTodayPlans, getReviewContext, planUpdateTimestamp, regenerateToday, replaceDailyPlan } from "../core/planner/state";
+import { activeSessionError, getReviewScheduleChanges } from "../core/sessions/completion";
+import { createSessionActions } from "./sessionActions";
 import { createMaterialActions } from "./materialActions";
+import { createAssistantActions } from "./assistantActions";
 import { discardMaterialDrafts, useMaterialDrafts } from "./materialDrafts";
 
 type EducationResult = { ok: true } | { ok: false; error: string };
@@ -32,7 +36,8 @@ type CurriculumImportResult = Exclude<EducationResult, { ok: true }> | {
   counts: { subjects: number; courses: number; modules: number; lessons: number };
   completedLessonIds: string[];
 };
-type EducationStore = EducationData & EducationActions & ReturnType<typeof createSessionActions> & ReturnType<typeof createMaterialActions>;
+type EducationStore = EducationData & EducationActions & ReturnType<typeof createSessionActions>
+  & ReturnType<typeof createMaterialActions> & ReturnType<typeof createAssistantActions>;
 export type PlannedTaskAction = "complete_task" | "complete_lesson" | "skipped" | "cancelled";
 
 interface EducationActions {
@@ -76,7 +81,10 @@ export const useEducationSession = create<EducationSession>()(() => ({
 }));
 
 export function emptyEducationData(): EducationData {
-  return { subjects: [], courses: [], modules: [], lessons: [], ...emptyPlannerData(), ...emptySessionData(), ...emptyLessonMaterials() };
+  return {
+    subjects: [], courses: [], modules: [], lessons: [],
+    ...emptyPlannerData(), ...emptySessionData(), ...emptyLessonMaterials(), ...emptyAssistantData(),
+  };
 }
 
 function getEditingError() {
@@ -115,27 +123,39 @@ function getLessonValidationError({ title, estimatedMinutes, status }: LessonFor
   if (!Object.hasOwn(lessonStatusLabels, status)) return "Выберите статус урока";
 }
 
+function reconcileChange(current: EducationData, changes: Partial<EducationData>, now = new Date()) {
+  const snapshot = { ...current, ...changes };
+  const exchanges = reconcileExchanges(snapshot, now, !current.activeSession && !!changes.activeSession);
+  return exchanges === snapshot.assistantExchanges ? changes : { ...changes, assistantExchanges: exchanges };
+}
+
+async function commitChanges(get: () => EducationStore, publish: (partial: Partial<EducationStore>) => void, changes: Partial<EducationData>) {
+  useEducationSession.setState({ replacing: true });
+  try {
+    const current = selectEducationData(get());
+    const next = reconcileChange(current, changes);
+    const snapshot = { ...current, ...next };
+    if (changes.assistantExchanges || changes.teachingInstructions) educationDataSchema.parse(snapshot);
+    await indexedDbStorage.setItem(educationStorageKey, { state: snapshot, version: educationSchemaVersion });
+    publish(next);
+  } finally {
+    useEducationSession.setState({ replacing: false });
+  }
+}
+
 const createEducationStore: StateCreator<
   EducationStore, [], [["zustand/persist", unknown]]
 > = (publish, get, api) => persist<EducationStore, [], [], unknown>((set, get) => ({
   ...emptyEducationData(),
-  ...createSessionActions(get, set, getEditingError),
-  ...createMaterialActions(get, getEditingError, async (changes) => {
-    useEducationSession.setState({ replacing: true });
-    try {
-      const snapshot = { ...selectEducationData(get()), ...changes };
-      await indexedDbStorage.setItem(educationStorageKey, { state: snapshot, version: educationSchemaVersion });
-      publish(changes);
-    } finally {
-      useEducationSession.setState({ replacing: false });
-    }
-  }),
+  ...createSessionActions(get, (changes) => set(reconcileChange(get(), changes)), getEditingError),
+  ...createMaterialActions(get, getEditingError, (changes) => commitChanges(get, publish, changes)),
+  ...createAssistantActions(get, getEditingError, (changes) => commitChanges(get, publish, changes)),
 
   ensureDailyPlan: () => {
     if (getEditingError()) return;
     const state = get();
     const dailyPlans = ensureTodayPlans(state, new Date());
-    if (dailyPlans !== state.dailyPlans) set({ dailyPlans });
+    if (dailyPlans !== state.dailyPlans) set(reconcileChange(state, { dailyPlans }));
   },
 
   updatePlannerSettings: (settings) => {
@@ -171,7 +191,7 @@ const createEducationStore: StateCreator<
     if (editingError) return { ok: false, error: editingError };
     const state = get();
     if (state.activeSession && !preserveActiveSession) return { ok: false, error: "Пересчитайте план после завершения занятия." };
-    set({ dailyPlans: replaceDailyPlan(state.dailyPlans, buildDailyPlan(state, new Date())) });
+    set(reconcileChange(state, { dailyPlans: replaceDailyPlan(state.dailyPlans, buildDailyPlan(state, new Date())) }));
     return { ok: true };
   },
 
@@ -205,7 +225,7 @@ const createEducationStore: StateCreator<
     const updatedTask: PlannedTask = { ...task, status, completedAt: null };
     const next = { ...plan, updatedAt, tasks: plan.tasks.map((item) => item.id === id ? updatedTask : item) };
     const dailyPlans = replaceDailyPlan(state.dailyPlans, next);
-    set({ dailyPlans });
+    set(reconcileChange(state, { dailyPlans }, now));
     return lesson ? { ok: true } : { ok: false, error: "Урок больше не доступен. Задание отменено." };
   },
 
@@ -224,7 +244,9 @@ const createEducationStore: StateCreator<
     try {
       const active = parsed.data.activeSession;
       const imported = { ...parsed.data, activeSession: active && pauseImportedSession(active, active.updatedAt) };
-      const snapshot = { ...imported, dailyPlans: ensureTodayPlans(imported, new Date()) };
+      const now = new Date();
+      const restored = { ...imported, dailyPlans: ensureTodayPlans(imported, now) };
+      const snapshot = { ...restored, assistantExchanges: reconcileExchanges(restored, now) };
       await indexedDbStorage.setItem(educationStorageKey, { state: snapshot, version: educationSchemaVersion });
       // Publish the committed snapshot without a second write through persist.
       publish(snapshot);
@@ -279,10 +301,11 @@ const createEducationStore: StateCreator<
     const reviewSchedules = [...current.reviewSchedules, ...additions];
     useEducationSession.setState({ replacing: true });
     try {
+      const changes = reconcileChange(current, { reviewSchedules });
       await indexedDbStorage.setItem(educationStorageKey, {
-        state: { ...current, reviewSchedules }, version: educationSchemaVersion,
+        state: { ...current, ...changes }, version: educationSchemaVersion,
       });
-      publish({ reviewSchedules });
+      publish(changes);
       return { ok: true };
     } catch (error) {
       return { ok: false, error: describeDataError(error, "Не удалось назначить повторения.") };
@@ -336,7 +359,11 @@ const createEducationStore: StateCreator<
     const error = getSubjectDeletionError(subject, courses);
     if (error) return { ok: false, error };
 
-    set({ subjects: subjects.filter((item) => item.id !== id) });
+    const { teachingInstructions } = get();
+    set({
+      subjects: subjects.filter((item) => item.id !== id),
+      teachingInstructions: { ...teachingInstructions, subjects: teachingInstructions.subjects.filter((item) => item.id !== id) },
+    });
     return { ok: true };
   },
 
@@ -347,11 +374,13 @@ const createEducationStore: StateCreator<
     const { subjects } = get();
     if (!subjects.some((subject) => subject.id === id)) return { ok: false, error: "Направление не найдено" };
 
-    set(applyMaterialsChange(get(), {
+    const state = get();
+    const now = new Date();
+    set(reconcileChange(state, applyMaterialsChange(state, {
       subjects: subjects.map((subject) => subject.id === id
         ? { ...subject, isActive: !subject.isActive }
         : subject),
-    }, new Date()));
+    }, now), now));
     return { ok: true };
   },
 
@@ -394,7 +423,11 @@ const createEducationStore: StateCreator<
     const error = getCourseDeletionError(course, modules);
     if (error) return { ok: false, error };
 
-    set({ courses: courses.filter((item) => item.id !== id) });
+    const { teachingInstructions } = get();
+    set({
+      courses: courses.filter((item) => item.id !== id),
+      teachingInstructions: { ...teachingInstructions, courses: teachingInstructions.courses.filter((item) => item.id !== id) },
+    });
     return { ok: true };
   },
 
@@ -484,12 +517,12 @@ const createEducationStore: StateCreator<
 
     const { title, description, estimatedMinutes, status } = values;
     const now = new Date();
-    set(applyMaterialsChange(state, {
+    set(reconcileChange(state, applyMaterialsChange(state, {
       lessons: lessons.map((lesson) => lesson.id === id
         ? { ...lesson, title: title.trim(), description: description.trim(), estimatedMinutes, status }
         : lesson),
       reviewSchedules: getReviewScheduleChanges(state, current, status, getLocalDate(now)),
-    }, now));
+    }, now), now));
     return { ok: true };
   },
 
@@ -508,13 +541,15 @@ const createEducationStore: StateCreator<
     }
 
     const remaining = removeOrderedItem(lessons, (item) => item.moduleId === lesson.moduleId, id);
-    set({ ...applyMaterialsChange(get(), {
-      lessons: remaining, reviewSchedules: get().reviewSchedules.filter(({ lessonId }) => lessonId !== id),
-    }, new Date()),
+    const state = get();
+    const now = new Date();
+    set(reconcileChange(state, { ...applyMaterialsChange(state, {
+      lessons: remaining, reviewSchedules: state.reviewSchedules.filter(({ lessonId }) => lessonId !== id),
+    }, now),
       lessonContents: lessonContents.filter(({ lessonId }) => lessonId !== id),
       lessonNotes: lessonNotes.filter(({ lessonId }) => lessonId !== id),
       learningResources: learningResources.filter(({ lessonId }) => lessonId !== id),
-    });
+    }, now));
     discardMaterialDrafts(id);
     return { ok: true };
   },
@@ -543,10 +578,11 @@ const createEducationStore: StateCreator<
     if (get().activeSession?.lessonId === id) return { ok: false, error: activeSessionError };
 
     const now = new Date();
-    set(applyMaterialsChange(get(), {
+    const state = get();
+    set(reconcileChange(state, applyMaterialsChange(state, {
       lessons: lessons.map((item) => item.id === id ? { ...item, status } : item),
-      reviewSchedules: getReviewScheduleChanges(get(), lesson, status, getLocalDate(now)),
-    }, now));
+      reviewSchedules: getReviewScheduleChanges(state, lesson, status, getLocalDate(now)),
+    }, now), now));
     return { ok: true };
   },
 }), {
@@ -559,8 +595,10 @@ const createEducationStore: StateCreator<
   merge: (persisted, current) => {
     if (persisted === undefined) return current;
     const data = educationDataSchema.parse(persisted);
-    const activeSession = data.activeSession && flagRestoredSession(data.activeSession, Date.now());
-    return { ...current, ...data, activeSession };
+    const now = new Date();
+    const activeSession = data.activeSession && flagRestoredSession(data.activeSession, now.getTime());
+    const restored = { ...data, activeSession };
+    return { ...current, ...restored, assistantExchanges: reconcileExchanges(restored, now) };
   },
   onRehydrateStorage: () => (_, error) => {
     if (error) setRestorationError(error);

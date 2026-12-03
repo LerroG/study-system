@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getLocalDate } from "../core/planner/calendar";
 import { createDemoEducationData } from "../data/mockData";
 import { educationDataSchema } from "../schemas/educationSchemas";
+import { emptyAssistantData } from "../schemas/assistantSchemas";
 import { emptyLessonMaterials, resourceInputSchema } from "../schemas/lessonMaterialSchemas";
 import { readStoredEducationRecord } from "../storage/indexedDbStorage";
 import { parseEducationBackup, selectEducationData, serializeEducationBackup } from "../utils/backup";
@@ -61,7 +62,7 @@ describe("lesson materials", () => {
     expect(await pending).toMatchObject({ ok: false, error: expect.stringContaining("IndexedDB") });
     expect(state().lessonContents).toEqual([]);
     expect(await state().saveLessonMarkdown(lessonId, "theory", "Черновик")).toEqual({ ok: true });
-    expect(await readStoredEducationRecord()).toEqual({ version: 4, state: selectEducationData(state()) });
+    expect(await readStoredEducationRecord()).toEqual({ version: 5, state: selectEducationData(state()) });
   });
 
   it("adds, changes and removes links for their owner only", async () => {
@@ -117,10 +118,14 @@ describe("lesson materials", () => {
       id: "review", type: "review", studyDate: getLocalDate(new Date()), lessonId, result: "easy", durationSeconds: 80,
     }).ok).toBe(true);
     await readStoredEducationRecord();
-    const { lessonContents: _c, lessonNotes: _n, learningResources: _r, ...v3 } = selectEducationData(state());
+    const {
+      lessonContents: _c, lessonNotes: _n, learningResources: _r,
+      teachingInstructions: _i, assistantExchanges: _a, ...v3
+    } = selectEducationData(state());
     persisted = { version: 3, state: v3 };
     await useEducationStore.persist.rehydrate();
-    expect(selectEducationData(state())).toEqual({ ...v3, ...emptyLessonMaterials() });
-    expect(await readStoredEducationRecord()).toEqual({ version: 4, state: { ...v3, ...emptyLessonMaterials() } });
+    const expected = { ...v3, ...emptyLessonMaterials(), ...emptyAssistantData() };
+    expect(selectEducationData(state())).toEqual(expected);
+    expect(await readStoredEducationRecord()).toEqual({ version: 5, state: expected });
   });
 });

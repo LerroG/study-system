@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router";
+import TeachingInstructionsForm from "../components/assistant/TeachingInstructionsForm";
 import CourseList from "../components/courses/CourseList";
 import CurriculumLinks from "../components/curriculum/CurriculumLinks";
 import SubjectCard from "../components/subjects/SubjectCard";
@@ -32,6 +33,7 @@ function SubjectDetailsPage() {
         statistics={getSubjectStatistics(subjectCourses, modules, lessons)}
       />
       <CurriculumLinks subjectId={subject.id} />
+      <TeachingInstructionsForm key={subject.id} scope={{ type: "subject", id: subject.id }} />
       <CourseList key={subject.id} subjectId={subject.id} courses={subjectCourses} />
     </div>
   );
