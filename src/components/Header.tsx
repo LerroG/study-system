@@ -1,10 +1,9 @@
-function Header() {
+import { GraduationCap } from "lucide-react";
+
+export default function Header() {
   return (
-    <header className="study-system__header">
-      <span className="study-system__icon" aria-hidden="true" />
-      <h1>Study System</h1>
+    <header className="workspace-header">
+      <GraduationCap aria-hidden="true" /> Study System
     </header>
   );
 }
-
-export default Header;

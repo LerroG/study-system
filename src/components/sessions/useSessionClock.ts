@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react";
-import { getSessionDuration } from "../../core/sessions";
-import type { ActiveSession } from "../../types";
+import { elapsedMs } from "../../core/sessions";
+import type { ActiveTimer } from "../../types";
 
-export function useSessionClock(session: ActiveSession | null) {
+export function useSessionClock(timer: ActiveTimer) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (session?.status !== "running") return;
+    if (timer.runningSince === null) return;
     const refresh = () => setNow(Date.now());
-    const timer = window.setInterval(refresh, 1000);
+    const interval = window.setInterval(refresh, 250);
     document.addEventListener("visibilitychange", refresh);
     return () => {
-      window.clearInterval(timer);
+      window.clearInterval(interval);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [session?.status]);
-  return session ? getSessionDuration(session.segments, Math.max(session.updatedAt, now)) : 0;
+  }, [timer.runningSince]);
+  return Math.floor(elapsedMs(timer, now) / 1000);
 }

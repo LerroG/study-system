@@ -1,74 +1,43 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { del, get, set } from "idb-keyval";
-import { educationStorageKey, indexedDbStorage, useEducationSaveStatus } from "./indexedDbStorage";
+import { get, set, setMany } from "idb-keyval";
+import { envelopeSchema, readStoredRecord, useStudySaveStatus, writeStudyRecord } from "./indexedDbStorage";
 
 vi.mock("idb-keyval", () => ({
-  createStore: vi.fn(),
-  del: vi.fn(),
-  get: vi.fn(),
-  set: vi.fn(),
+  createStore: vi.fn(), get: vi.fn(), set: vi.fn(), setMany: vi.fn(),
 }));
 
-describe("IndexedDB adapter", () => {
-  const name = educationStorageKey;
-
+describe("IndexedDB snapshots", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    useEducationSaveStatus.setState({ status: "idle" });
+    useStudySaveStatus.setState({ status: "idle" });
   });
 
-  it("distinguishes a missing record, an empty snapshot and a broken envelope", async () => {
-    const snapshot = { state: { subjects: [], courses: [], modules: [], lessons: [] }, version: 1 };
-    vi.mocked(get).mockResolvedValueOnce(undefined).mockResolvedValueOnce(snapshot).mockResolvedValueOnce({ version: 1 });
-    await expect(indexedDbStorage.getItem(name)).resolves.toBeNull();
-    await expect(indexedDbStorage.getItem(name)).resolves.toEqual(snapshot);
-    await expect(indexedDbStorage.getItem(name)).rejects.toMatchObject({
-      issues: [expect.objectContaining({ path: ["state"] })],
-    });
-    expect(set).not.toHaveBeenCalled();
-  });
-
-  it("reports read failures and retries", async () => {
+  it("distinguishes a missing or invalid snapshot and retries a failed read", async () => {
     vi.mocked(get).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(undefined);
-    await expect(indexedDbStorage.getItem(name)).rejects.toThrow("прочитать данные из IndexedDB");
-    await expect(indexedDbStorage.getItem(name)).resolves.toBeNull();
+    await expect(readStoredRecord()).rejects.toThrow("прочитать данные из IndexedDB");
+    await expect(readStoredRecord()).resolves.toBeUndefined();
+    expect(envelopeSchema.safeParse({ version: 5 }).success).toBe(false);
   });
 
-  it("runs all writes in order and recovers the queue when a write fails", async () => {
-    let finishFirstWrite: () => void = () => {};
-    vi.mocked(set)
-      .mockImplementationOnce(() => new Promise<void>((resolve) => { finishFirstWrite = resolve; }))
-      .mockRejectedValueOnce(new Error("quota"))
-      .mockResolvedValueOnce(undefined);
-    vi.mocked(del).mockResolvedValueOnce(undefined);
-    const first = indexedDbStorage.setItem(name, { version: 1, state: "first" });
-    const failed = indexedDbStorage.setItem(name, { version: 1, state: "failed" });
-    const second = indexedDbStorage.setItem(name, { version: 1, state: "second" });
-    const deleted = indexedDbStorage.removeItem(name);
-
-    expect(useEducationSaveStatus.getState().status).toBe("saving");
+  it("queues writes in order, recovers from an error and commits migration plus archive together", async () => {
+    let finishFirst = () => {};
+    vi.mocked(set).mockImplementationOnce(() => new Promise<void>((resolve) => { finishFirst = resolve; }))
+      .mockRejectedValueOnce(new Error("quota"));
+    vi.mocked(setMany).mockResolvedValueOnce(undefined);
+    const legacy = { version: 5, state: { subjects: [], lessonNotes: ["original"] } };
+    const fresh = { version: 6, state: { subjects: [] } };
+    const first = writeStudyRecord(legacy);
+    const failed = writeStudyRecord(fresh);
+    const migrated = writeStudyRecord(fresh, legacy);
+    expect(useStudySaveStatus.getState().status).toBe("saving");
     await Promise.resolve();
     expect(set).toHaveBeenCalledTimes(1);
-    expect(del).not.toHaveBeenCalled();
-    finishFirstWrite();
+    expect(setMany).not.toHaveBeenCalled();
+    finishFirst();
     await first;
-    expect(useEducationSaveStatus.getState().status).toBe("saving");
     await expect(failed).rejects.toThrow("записать данные в IndexedDB");
-    await second;
-    await deleted;
-    expect(vi.mocked(set).mock.calls.map(([, value]) => value.state)).toEqual(["first", "failed", "second"]);
-    expect(vi.mocked(del).mock.invocationCallOrder[0]).toBeGreaterThan(vi.mocked(set).mock.invocationCallOrder[2]);
-    expect(useEducationSaveStatus.getState().status).toBe("saved");
-  });
-
-  it("reports save success only after the transaction finishes", async () => {
-    vi.mocked(set).mockRejectedValueOnce(new Error("quota")).mockResolvedValueOnce(undefined);
-    const value = { version: 1, state: {} };
-    await expect(indexedDbStorage.setItem(name, value)).rejects.toThrow();
-    expect(useEducationSaveStatus.getState().status).toBe("error");
-    const retry = indexedDbStorage.setItem(name, value);
-    expect(useEducationSaveStatus.getState().status).toBe("saving");
-    await retry;
-    expect(useEducationSaveStatus.getState().status).toBe("saved");
+    await migrated;
+    expect(setMany).toHaveBeenCalledWith([["education-before-v6", legacy], ["education", fresh]], undefined);
+    expect(useStudySaveStatus.getState().status).toBe("saved");
   });
 });

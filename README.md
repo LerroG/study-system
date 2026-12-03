@@ -1,32 +1,38 @@
-# React + TypeScript + Vite
+# Study System
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Study System — локальный менеджер учебного времени. Добавьте направления, укажите недельную нагрузку и получайте план на каждый день. Записывайте фактическое время через таймер или вручную. История и статистика доступны в одном разделе.
 
-Currently, two official plugins are available:
+Краткое руководство находится в [USER_GUIDE.md](USER_GUIDE.md).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Запуск
 
-## React Compiler
+Понадобятся pnpm 10.26.0 и Node.js 22.22+ в ветке 22, 24.11+ в ветке 24 или 26+. Рекомендуется Node.js 24 LTS.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+corepack enable
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Для публикации выполните `pnpm build` и разместите каталог `dist` на статическом HTTPS-хостинге с возвратом `index.html` для клиентских маршрутов. Используйте `pnpm preview` для локальной проверки сборки.
+
+## Архитектура
+
+- `src/core` рассчитывает планы, длительность занятий и статистику независимо от интерфейса. Планировщик сравнивает фактическое время за последние семь календарных дней с долями, заданными весами приоритетов, и учитывает давность последнего занятия. При небольшой нагрузке выбирает меньше направлений, чтобы занятия оставались достаточно длинными. План сохраняется на дату. Явный пересчёт учитывает уже затраченное время.
+- `src/stores` содержит операции Zustand над направлениями, планами и записями времени. Завершение таймера записывает занятие и удаляет активный таймер одним изменением снимка.
+- `src/storage` валидирует снимки с помощью Zod и сохраняет их в IndexedDB. Схема версии 6 читает предыдущие снимки и резервные копии версий 1–5. При переходе на новую схему браузер записывает исходный снимок и новый снимок одной транзакцией.
+- `src/pages` и `src/components` содержат интерфейс четырёх разделов. `src/styles` задаёт оформление для светлой, тёмной и системной тем.
+
+Данные привязаны к профилю браузера и адресу приложения, включая протокол и порт. Перед сменой адреса, браузера или очисткой данных сайта скачайте резервную копию.
+
+## Проверки
+
+| Команда | Что проверяет |
+| --- | --- |
+| `pnpm typecheck` | TypeScript приложения, Vite и сквозных тестов |
+| `pnpm lint` | Oxlint и ESLint |
+| `pnpm test` | Планирование, статистику, миграцию, резервные копии и операции IndexedDB |
+| `pnpm build` | Типы и производственную сборку Vite |
+| `pnpm test:e2e` | Рабочие сценарии, мобильную вёрстку и доступность в Chromium |
+
+Для сквозных тестов установите Chromium командой `pnpm exec playwright install chromium`. Чтобы использовать установленный Google Chrome, задайте переменную окружения `PLAYWRIGHT_CHANNEL=chrome`. Тестовый сервер работает на порту 4176. Снимки и трассировки сохраняются в `test-results/`.

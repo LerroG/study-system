@@ -1,15 +1,11 @@
-:root {
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
-  color-scheme: dark;
-  color: #e8e8e8;
-  background-color: #111;
+@import "./styles/tokens.css";
+
+*, *::before, *::after {
+  box-sizing: border-box;
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+html {
+  scroll-padding-block: var(--space-4);
 }
 
 body {
@@ -17,20 +13,63 @@ body {
 }
 
 #root {
-  display: flex;
-  flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
 }
 
-button,
-input,
-select,
-textarea {
+:where(h1, h2, h3, h4, p, dl, dd, ol, ul, figure) {
+  margin: 0;
+}
+
+h1, h2, h3, h4 {
+  line-height: 1.25;
+  font-weight: 680;
+  text-wrap: pretty;
+}
+
+h1 { font-size: var(--heading-size); }
+h2 { font-size: var(--section-size); }
+h3 { font-size: var(--title-size); }
+h4 { font-size: inherit; }
+
+button, input, select, textarea {
   font: inherit;
 }
 
-img {
-  max-width: 100%;
-  height: auto;
+a { color: var(--accent-ink); }
+a:hover { text-decoration-thickness: 2px; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+button { touch-action: manipulation; }
+
+:where(input[type="checkbox"], input[type="radio"], progress) {
+  accent-color: var(--accent);
+}
+
+:where(input[type="checkbox"], input[type="radio"]) {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  flex: none;
+}
+
+img { max-width: 100%; height: auto; }
+
+.lucide {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  stroke-width: 1.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --press-time: 0ms;
+    --transition-time: 0ms;
+    --reveal-time: 0ms;
+    --dialog-time: 0ms;
+  }
 }

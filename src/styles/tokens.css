@@ -1,0 +1,60 @@
+:root {
+  color-scheme: light dark;
+  font-family: "Segoe UI", system-ui, "PingFang SC", "Hiragino Sans", "Malgun Gothic", "Microsoft YaHei", sans-serif;
+  line-height: 1.55;
+  color: var(--text-color);
+  background: var(--canvas-color);
+
+  --canvas-color: light-dark(#f5f6f3, #141917);
+  --panel-color: light-dark(#fff, #1b221f);
+  --rail-color: light-dark(#fafbf8, #191f1c);
+  --field-color: light-dark(#fdfefc, #161c19);
+  --subtle-color: light-dark(#f1f4ef, #242d28);
+  --hover-color: light-dark(#e9eee8, #303c35);
+  --border-color: light-dark(#dce4dc, #35423b);
+  --input-border: light-dark(#89998f, #75847a);
+  --text-color: light-dark(#1d2b23, #e6eee7);
+  --muted-color: light-dark(#4e6056, #a8baae);
+  --accent: light-dark(#21644d, #99dbb9);
+  --accent-ink: light-dark(#195840, #a6e1be);
+  --accent-hover: light-dark(#194d3c, #b0e8c9);
+  --on-accent: light-dark(#fff, #10271b);
+  --accent-subtle: light-dark(#e4f1e9, #243b30);
+  --accent-border: light-dark(#c5decc, #3d604b);
+  --success: light-dark(#236444, #a1dcaf);
+  --success-subtle: light-dark(#e6f4e9, #263b2d);
+  --danger: light-dark(#9b3035, #ffb3b4);
+  --on-danger: light-dark(#fff, #331316);
+  --shadow: 0 1px 2px light-dark(#263a2610, #0003);
+  --dialog-shadow: 0 18px 56px light-dark(#182c2a33, #0008);
+  --scrim: light-dark(#18292275, #090e0bbb);
+
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --radius-sm: .5rem;
+  --radius-md: .75rem;
+  --radius-lg: 1rem;
+  --control-size: 2.625rem;
+  --icon-size: 1.125rem;
+  --small-size: .8125rem;
+  --body-size: .9375rem;
+  --title-size: 1.0625rem;
+  --section-size: 1.25rem;
+  --heading-size: clamp(1.6rem, 2vw + .75rem, 2.25rem);
+  --press-time: 120ms;
+  --transition-time: 160ms;
+  --reveal-time: 200ms;
+  --dialog-time: 240ms;
+  --ease-out: cubic-bezier(.2, .7, .25, 1);
+  --z-nav: 5;
+  --z-skip: 20;
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

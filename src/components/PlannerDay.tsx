@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { getLocalDate } from "../core/planner/calendar";
-import { useEducationSession, useEducationStore } from "../stores/educationStore";
+import { useStudyStore } from "../stores/studyStore";
+import { ensureDailyPlan } from "../stores/studyActions";
 import { PlannerDateContext } from "./plannerDateContext";
 
 export default function PlannerDay({ children }: { children: ReactNode }) {
   const [date, setDate] = useState(() => getLocalDate(new Date()));
-  const replacing = useEducationSession((state) => state.replacing);
+  const busy = useStudyStore((state) => state.busy);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -14,10 +15,9 @@ export default function PlannerDay({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       const now = new Date();
       setDate(getLocalDate(now));
-      if (!replacing) useEducationStore.getState().ensureDailyPlan();
+      if (!busy) ensureDailyPlan();
       const midnight = new Date(now);
       midnight.setHours(24, 0, 0, 0);
-      // Wake at local midnight and detect clock or time zone changes while the tab is open.
       timer = setTimeout(refresh, Math.min(midnight.getTime() - now.getTime(), 60_000));
     }
     refresh();
@@ -30,7 +30,7 @@ export default function PlannerDay({ children }: { children: ReactNode }) {
       window.removeEventListener("pageshow", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [replacing]);
+  }, [busy]);
 
   return <PlannerDateContext.Provider value={date}>{children}</PlannerDateContext.Provider>;
 }

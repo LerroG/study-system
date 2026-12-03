@@ -1,167 +1,176 @@
+import { Clock3, Play, Plus, RotateCw } from "lucide-react";
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
-import LessonLink from "../components/lessons/LessonLink";
-import PlanSummary from "../components/planner/PlanSummary";
-import PlanTasks from "../components/planner/PlanTasks";
+import { Link } from "react-router";
 import { usePlannerDate } from "../components/plannerDateContext";
-import StudySessionList from "../components/sessions/StudySessionList";
-import { getDueReviewLessons, getEligibleSubjects, getTaskDuration } from "../core/planner";
-import { getWeekday } from "../core/planner/calendar";
+import ActiveSessionBanner from "../components/sessions/ActiveSessionBanner";
+import StudyDialog from "../components/StudyDialog";
+import SubjectName from "../components/SubjectName";
+import TimeEntryDialog from "../components/TimeEntryDialog";
+import { getDailyLimit, plannedMinutes, secondsBySubject } from "../core/planner";
+import { calendarDate } from "../core/planner/calendar";
 import { minutesPerDay } from "../core/planner/defaults";
-import { calculateDailyWorkload, getWorkloadEntries } from "../core/planner/workload";
-import { useEducationSession, useEducationStore } from "../stores/educationStore";
-import type { PlannedTaskAction } from "../stores/educationStore";
-import { getReviewContext } from "../core/planner/state";
-import type { DailyPlan, EducationData, PlannedTask } from "../types";
-import { formatProgress, getLessonStatistics, getSubjectCourses, getSubjectLessons, getSubjectModules } from "../utils/education";
-import { formatPlanDate } from "../utils/planner";
-import { sessionUrl } from "../utils/sessions";
+import { confirmPlannedTime, recalculateToday, startTimer } from "../stores/studyActions";
+import { useStudyStore } from "../stores/studyStore";
+import type { Subject } from "../types";
+import { formatStudyTime } from "../utils/sessions";
 
-function emptyPlanMessage(plan: DailyPlan, materials: EducationData, remainingSeconds: number) {
-  if (plan.tasks.some(({ status }) => status === "pending")) return;
-  if (!plan.limitMinutes && !plan.tasks.some(({ status }) => status === "completed")) return "Сегодня выходной";
-  if (plan.tasks.length && plan.tasks.every(({ status }) => status === "completed")) return "План выполнен";
-  const active = materials.subjects.filter(({ isActive }) => isActive);
-  if (!active.length) return "Нет активных направлений";
-  const eligible = getEligibleSubjects(materials, getReviewContext(materials, plan.date));
-  if (!eligible.length) {
-    const courses = active.flatMap(({ id }) => getSubjectCourses(id, materials.courses));
-    const lessons = getSubjectLessons(getSubjectModules(courses, materials.modules), materials.lessons);
-    return lessons.length ? "Все доступные уроки завершены" : "В активных направлениях пока нет уроков";
+type Modal = { kind: "manual"; subjectId?: string }
+  | { kind: "confirm"; subject: Subject; seconds: number; date: string }
+  | { kind: "timer" };
+
+const fullDate = new Intl.DateTimeFormat("ru", { dateStyle: "full", timeZone: "UTC" });
+
+export default function Dashboard() {
+  const date = usePlannerDate();
+  const data = useStudyStore((state) => state.data);
+  const [modal, setModal] = useState<Modal | null>(null);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [modalError, setModalError] = useState("");
+  const plan = data.dailyPlans.find((item) => item.date === date);
+  const actualBySubject = secondsBySubject(data.studySessions, date);
+  const actual = [...actualBySubject.values()].reduce((sum, seconds) => sum + seconds, 0);
+  const configuredLimit = getDailyLimit(data, date);
+  const currentLimit = plan?.limitMinutes ?? configuredLimit;
+  const planned = plannedMinutes(plan) * 60;
+  const subjects = new Map(data.subjects.map((subject) => [subject.id, subject]));
+  const availableSubjects = data.subjects.filter((subject) => subject.archivedAt === undefined);
+  const pending = plan?.allocations.reduce((sum, item) => {
+    return subjects.get(item.subjectId)?.isActive
+      ? sum + Math.max(0, item.plannedMinutes * 60 - (actualBySubject.get(item.subjectId) ?? 0)) : sum;
+  }, 0) ?? 0;
+  const remaining = Math.min(pending, Math.max(0, currentLimit * 60 - actual));
+
+  function open(next: Modal) {
+    setModalError("");
+    setModal(next);
   }
-  const used = new Set(plan.tasks.map(({ subjectId }) => subjectId));
-  const available = eligible.filter(({ subject }) => !used.has(subject.id));
-  if (available.length && available.every((candidate) =>
-    remainingSeconds < 60 * Math.min(getTaskDuration(candidate), materials.plannerSettings.minTaskMinutes))) {
-    return "Недостаточно времени для занятия";
-  }
-  if (plan.tasks.length) return "На сегодня не осталось ожидающих занятий";
-  return "Есть доступные уроки. Пересчитайте план, чтобы добавить занятия.";
-}
 
-function TodayPlan({ plan }: { plan: DailyPlan }) {
-  const replacing = useEducationSession((state) => state.replacing);
-  const data = useEducationStore();
-  const hasOverride = Object.hasOwn(data.dailyOverrides, plan.date);
-  const configuredLimit = data.dailyOverrides[plan.date] ?? data.plannerSettings.weeklySchedule[getWeekday(plan.date)];
-  const { setTodayLimit, activeSession, recalculateTodayPlan, updatePlannedTask, startSession } = data;
-  const reviewQueue = getDueReviewLessons(data, getReviewContext(data, plan.date));
-  const workload = calculateDailyWorkload(plan, getWorkloadEntries([plan], data.studySessions));
-  const emptyMessage = emptyPlanMessage(plan, data, workload.remainingSeconds);
-  const navigate = useNavigate();
-  const [feedback, setFeedback] = useState({ message: "", error: false });
-
-  function report(result: ReturnType<typeof setTodayLimit>, message = "") {
-    setFeedback(result.ok ? { message, error: false } : { message: result.error, error: true });
+  function recalculate(override?: number | null) {
+    const message = recalculateToday(override);
+    setError(message);
+    setNotice(message ? "" : "Оставшаяся нагрузка на сегодня пересчитана.");
   }
 
   function saveLimit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    report(setTodayLimit(Number(form.get("minutes"))),
-      activeSession ? "Лимит обновлён в настройках. Пересчитайте план после занятия." : "Лимит на сегодня обновлён.");
+    recalculate(Number(new FormData(event.currentTarget).get("limit")));
   }
 
-  function taskAction(id: string, action: PlannedTaskAction) {
-    report(updatePlannedTask(plan.date, id, action));
+  function confirm() {
+    if (modal?.kind !== "confirm") return;
+    const message = confirmPlannedTime(modal.subject.id, modal.date, modal.seconds);
+    if (message) setModalError(message);
+    else {
+      setModal(null);
+      setNotice("Время добавлено.");
+    }
   }
-
-  function startTask(task: PlannedTask) {
-    const result = startSession({ lessonId: task.lessonId, type: task.type === "review" ? "review" : "study", plannedTaskId: task.id });
-    report(result);
-    if (result.ok) void navigate("/session");
-  }
-
-  return (
-    <section className="page-panel planner-panel" aria-labelledby="plan-heading">
-      <div className="planner-heading">
-        <div>
-          <time className="plan-muted" dateTime={plan.date}>{formatPlanDate(plan.date)}</time>
-          <h2 id="plan-heading">План на сегодня</h2>
-        </div>
-        <div className="subject-form__actions">
-          <Link className="page-link" to="/schedule">История планов</Link>
-          {!activeSession && <Link className="page-link" to="/session/manual">Записать занятие вручную</Link>}
-        </div>
-      </div>
-      <PlanSummary plan={plan} workload={workload} />
-      <div className="today-controls">
-        <form className="today-limit" key={configuredLimit} onSubmit={saveLimit}>
-          <label className="subject-form__field">
-            Лимит на сегодня, мин
-            <input type="number" name="minutes" required min={0} max={minutesPerDay} defaultValue={configuredLimit} disabled={replacing} />
-          </label>
-          <button className="subject-button" disabled={replacing}>Применить</button>
-        </form>
-        <button className="subject-button" type="button" disabled={replacing || !!activeSession}
-          onClick={() => report(recalculateTodayPlan(), "План пересчитан.")}>
-          Пересчитать план
-        </button>
-        {hasOverride && (
-          <button className="subject-button" type="button" disabled={replacing}
-            onClick={() => report(setTodayLimit(null), activeSession
-              ? "В настройках восстановлен лимит из расписания. Пересчитайте план после занятия."
-              : "Восстановлен лимит из недельного расписания.")}>
-            Вернуть лимит из расписания
-          </button>
-        )}
-      </div>
-      {activeSession && <p className="plan-muted">Оставшуюся часть плана можно пересчитать после занятия.</p>}
-      {configuredLimit !== plan.limitMinutes && <p className="plan-muted">Новый лимит {configuredLimit} мин применится при пересчёте.</p>}
-      {feedback.message && <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "subject-form__error" : undefined}>{feedback.message}</p>}
-      {emptyMessage && <p className="plan-empty">{emptyMessage}</p>}
-      <PlanTasks tasks={plan.tasks} onAction={taskAction} onStart={startTask} disabled={replacing || !!activeSession} />
-      {reviewQueue.length > 0 && <details className="lesson-disclosure">
-        <summary>Очередь повторений · {reviewQueue.length}</summary>
-        <ul className="plan-tasks">
-          {reviewQueue.map(({ lesson, course }) => (
-            <li className="plan-task" key={lesson.id}>
-              <h3><LessonLink lessonId={lesson.id} title={lesson.title} tab="review" /></h3>
-              <p className="plan-muted">{course.title}</p>
-              {!activeSession && !replacing && <Link className="page-link" to={sessionUrl(lesson.id, "review")}>Повторить</Link>}
-            </li>
-          ))}
-        </ul>
-      </details>}
-      {!!workload.actual.length && (
-        <section className="page-flow" aria-label="Сегодняшние занятия">
-          <div className="planner-heading"><h3>Сегодняшние занятия</h3><Link className="page-link" to="/history">Вся история</Link></div>
-          <StudySessionList entries={workload.actual} />
-        </section>
-      )}
-    </section>
-  );
-}
-
-function Dashboard() {
-  const date = usePlannerDate();
-  const plan = useEducationStore((state) => state.dailyPlans.find((item) => item.date === date));
-  const subjects = useEducationStore((state) => state.subjects);
-  const courses = useEducationStore((state) => state.courses);
-  const lessons = useEducationStore((state) => state.lessons);
-  const activeSubjectCount = subjects.filter((subject) => subject.isActive).length;
-  const { completedLessonCount, estimatedMinutes, lessonCount, progress } = getLessonStatistics(lessons);
 
   return (
     <div className="page-flow">
-      {plan ? <TodayPlan key={date} plan={plan} />
-        : <p className="page-panel" role="status">Подготовка плана на сегодня…</p>}
-
-      <details className="page-panel study-overview">
-        <summary>Обзор обучения</summary>
-        <dl className="plan-metrics">
-          <div><dt>Всего направлений</dt><dd>{subjects.length}</dd></div>
-          <div><dt>Активных направлений</dt><dd>{activeSubjectCount}</dd></div>
-          <div><dt>Учебных программ</dt><dd>{courses.length}</dd></div>
-          <div><dt>Всего уроков</dt><dd>{lessonCount}</dd></div>
-          <div><dt>Завершено уроков</dt><dd>{completedLessonCount}</dd></div>
-          <div><dt>Общий прогресс</dt><dd>{formatProgress(progress)}</dd></div>
-          <div><dt>Оценка времени на уроки</dt><dd>{estimatedMinutes} мин</dd></div>
+      <div className="page-heading">
+        <div><time className="page-heading__date" dateTime={date}>{fullDate.format(calendarDate(date))}</time><h1>Сегодня</h1></div>
+        {availableSubjects.length > 0 && <div className="subject-form__actions">
+          <button className="subject-button" disabled={!!data.activeTimer} onClick={() => open({ kind: "timer" })}>
+            <Play aria-hidden="true" /> Вне плана
+          </button>
+          <button className="subject-button" onClick={() => open({ kind: "manual" })}><Plus aria-hidden="true" /> Добавить время</button>
+        </div>}
+      </div>
+      <ActiveSessionBanner />
+      <section className="page-panel page-flow" aria-label="Учебная нагрузка на сегодня">
+        <dl className="metrics">
+          <div><dt>Доступно</dt><dd>{formatStudyTime(currentLimit * 60)}</dd></div>
+          <div><dt>Запланировано</dt><dd>{formatStudyTime(planned)}</dd></div>
+          <div><dt>Фактически</dt><dd>{formatStudyTime(actual)}</dd></div>
+          <div><dt>Осталось по плану</dt><dd>{formatStudyTime(remaining)}</dd></div>
         </dl>
-      </details>
+        {currentLimit !== configuredLimit && <p className="muted">Нагрузка изменилась. Пересчитайте план, чтобы применить новый лимит.</p>}
+        <details className="planner-options">
+          <summary>Изменить нагрузку на сегодня</summary>
+          <form className="inline-form" onSubmit={saveLimit} key={`${date}:${configuredLimit}`}>
+            <label className="subject-form__field">Доступно сегодня, мин
+              <input type="number" required min={0} max={minutesPerDay} name="limit" defaultValue={configuredLimit} />
+            </label>
+            <button className="subject-button subject-button--primary">Сохранить и пересчитать</button>
+            {data.todayOverride?.date === date && <button className="subject-button" type="button" onClick={() => recalculate(null)}>
+              Вернуть недельный лимит
+            </button>}
+          </form>
+        </details>
+      </section>
+      <section className="page-flow" aria-labelledby="plan-heading">
+        <div className="section-heading">
+          <h2 id="plan-heading">План дня</h2>
+          {availableSubjects.length > 0 && <button className="subject-button" onClick={() => recalculate()}>
+            <RotateCw aria-hidden="true" /> Пересчитать оставшуюся нагрузку
+          </button>}
+        </div>
+        {error && <p className="subject-form__error" role="alert">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
+        {!availableSubjects.length ? (
+          <div className="page-panel page-flow">
+            <p>Добавьте первое направление, чтобы получить план.</p>
+            <Link className="subject-button subject-button--primary fit-content" to="/subjects"><Plus aria-hidden="true" /> Добавить направление</Link>
+          </div>
+        ) : !plan?.allocations.length ? (
+          <p className="page-panel muted">{currentLimit === 0 ? "Сегодня выходной." : "На сегодня нет запланированных занятий."}</p>
+        ) : (
+          <ul className="record-list plan-list">
+            {plan.allocations.map(({ id, subjectId, plannedMinutes }) => {
+              const subject = subjects.get(subjectId);
+              if (!subject) return null;
+              const logged = actualBySubject.get(subjectId) ?? 0;
+              const needed = Math.max(0, plannedMinutes * 60 - logged);
+              return (
+                <li className="subject-card" key={id}>
+                  <div className="section-heading">
+                    <h3><SubjectName subject={subject} /></h3>
+                    <div className="plan-times"><span><Clock3 aria-hidden="true" /> {plannedMinutes} мин в плане</span>
+                      <span>{formatStudyTime(logged)} фактически</span></div>
+                  </div>
+                  <progress aria-label={`Время по плану, ${subject.title}`} max={plannedMinutes * 60} value={Math.min(logged, plannedMinutes * 60)} />
+                  {subject.isActive && subject.archivedAt === undefined ? (
+                    <div className="subject-form__actions">
+                      <button className="subject-button subject-button--primary" disabled={!!data.activeTimer}
+                        onClick={() => setError(startTimer(subjectId))}><Play aria-hidden="true" /> Начать</button>
+                      <button className="subject-button" disabled={data.activeTimer?.subjectId === subjectId}
+                        onClick={() => open({ kind: "manual", subjectId })}><Plus aria-hidden="true" /> Добавить время</button>
+                      {needed > 0 && <button className="text-button" disabled={data.activeTimer?.subjectId === subjectId}
+                        onClick={() => open({ kind: "confirm", subject, seconds: needed, date })}>Подтвердить время</button>}
+                    </div>
+                  ) : <p className="muted">{subject.archivedAt === undefined ? "На паузе" : "В архиве"}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      {modal?.kind === "manual" && <TimeEntryDialog subjectId={modal.subjectId} onClose={() => setModal(null)} />}
+      {modal?.kind === "confirm" && <StudyDialog title="Подтвердить время по плану?" confirmLabel="Подтвердить" destructive={false}
+        onCancel={() => setModal(null)} onConfirm={confirm}>
+        <p>В историю направления «{modal.subject.title}» будет добавлено {formatStudyTime(modal.seconds)}.</p>
+        {modalError && <p className="subject-form__error" role="alert">{modalError}</p>}
+      </StudyDialog>}
+      {modal?.kind === "timer" && <TimerPicker subjects={availableSubjects} onClose={() => setModal(null)} />}
     </div>
   );
 }
 
-export default Dashboard;
+function TimerPicker({ subjects, onClose }: { subjects: Subject[]; onClose: () => void }) {
+  const [id, setId] = useState(subjects[0]?.id ?? "");
+  const [error, setError] = useState("");
+  return (
+    <StudyDialog title="Занятие вне плана" confirmLabel="Запустить таймер" destructive={false} onCancel={onClose}
+      onConfirm={() => { const message = startTimer(id); if (message) setError(message); else onClose(); }}>
+      <label className="subject-form__field">Направление
+        <select value={id} onChange={(event) => setId(event.target.value)}>
+          {subjects.map((subject) => <option value={subject.id} key={subject.id}>{subject.title}</option>)}
+        </select>
+      </label>
+      {error && <p className="subject-form__error" role="alert">{error}</p>}
+    </StudyDialog>
+  );
+}

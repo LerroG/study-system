@@ -19,3 +19,13 @@ export function daysBetween(from: string, to: string): number {
 export function getWeekday(date: string) {
   return weekdays[(calendarDate(date).getUTCDay() + 6) % weekdays.length];
 }
+
+export function addDays(date: string, days: number): string {
+  const shifted = calendarDate(date);
+  shifted.setUTCDate(shifted.getUTCDate() + days);
+  return shifted.toISOString().slice(0, 10);
+}
+
+export function startOfWeek(date: string): string {
+  return addDays(date, -((calendarDate(date).getUTCDay() + 6) % 7));
+}

@@ -1,98 +1,123 @@
+import { Plus } from "lucide-react";
 import { useState } from "react";
-import CurriculumLinks from "../components/curriculum/CurriculumLinks";
-import SubjectForm from "../components/subjects/SubjectForm";
-import SubjectList from "../components/subjects/SubjectList";
-import { getSubjectDeletionError, useEducationStore } from "../stores/educationStore";
-import type { Subject, SubjectFormData, SubjectStatistics } from "../types";
-import { getSubjectCourses, getSubjectStatistics } from "../utils/education";
+import type { FormEvent } from "react";
+import { usePlannerDate } from "../components/plannerDateContext";
+import StudyDialog from "../components/StudyDialog";
+import SubjectName from "../components/SubjectName";
+import { secondsBySubject } from "../core/planner";
+import { startOfWeek } from "../core/planner/calendar";
+import { addSubject, deleteSubject, editSubject, hasSubjectHistory, toggleSubject } from "../stores/studyActions";
+import { useStudyStore } from "../stores/studyStore";
+import type { Priority, Subject } from "../types";
+import { formatStudyTime } from "../utils/sessions";
+import { priorityLabels } from "../utils/labels";
 
-type OpenSubjectForm = { mode: "create" } | { mode: "edit"; subjectId: Subject["id"] };
+const priorities = ["low", "medium", "high"] as const;
 
-function SubjectsPage() {
-  const subjects = useEducationStore((state) => state.subjects);
-  const courses = useEducationStore((state) => state.courses);
-  const modules = useEducationStore((state) => state.modules);
-  const lessons = useEducationStore((state) => state.lessons);
-  const createSubject = useEducationStore((state) => state.createSubject);
-  const updateSubject = useEducationStore((state) => state.updateSubject);
-  const deleteSubject = useEducationStore((state) => state.deleteSubject);
-  const toggleSubjectActive = useEducationStore((state) => state.toggleSubjectActive);
-  const [form, setForm] = useState<OpenSubjectForm | null>(null);
-  const editingSubject = form?.mode === "edit"
-    ? subjects.find((subject) => subject.id === form.subjectId)
-    : undefined;
+export default function SubjectsPage() {
+  const data = useStudyStore((state) => state.data);
+  const today = usePlannerDate();
+  const weekly = secondsBySubject(data.studySessions, startOfWeek(today), today);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<Subject | null>(null);
+  const [error, setError] = useState("");
+  const [dialogError, setDialogError] = useState("");
+  const subjects = data.subjects.filter((subject) => subject.archivedAt === undefined);
+  const archived = data.subjects.filter((subject) => subject.archivedAt !== undefined);
+  const archiveOnDelete = removing && hasSubjectHistory(removing.id, data.studySessions, data.dailyPlans);
 
-  const statisticsBySubject = Object.fromEntries<SubjectStatistics>(
-    subjects.map((subject) => {
-      const subjectCourses = getSubjectCourses(subject.id, courses);
-      return [subject.id, getSubjectStatistics(subjectCourses, modules, lessons)];
-    }),
-  );
-
-  function handleSave(values: SubjectFormData) {
-    const result = form?.mode === "edit" ? updateSubject(form.subjectId, values) : createSubject(values);
-    if (result.ok === false) return result.error;
-    setForm(null);
+  function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const result = addSubject(String(new FormData(form).get("title") ?? ""));
+    setError(result);
+    if (!result) form.reset();
   }
 
-  function handleDeleteSubject(subjectId: Subject["id"]) {
-    const subject = subjects.find((item) => item.id === subjectId);
-    if (!subject) return;
-
-    const error = getSubjectDeletionError(subject, courses);
-    if (error) {
-      window.alert(error);
-      return;
-    }
-
-    if (!window.confirm(`Удалить направление «${subject.title}»?`)) return;
-
-    const result = deleteSubject(subjectId);
-    if (result.ok === false) {
-      window.alert(result.error);
-      return;
-    }
-    if (form?.mode === "edit" && form.subjectId === subjectId) setForm(null);
-  }
-
-  function handleToggleSubject(subjectId: Subject["id"]) {
-    const result = toggleSubjectActive(subjectId);
-    if (result.ok === false) window.alert(result.error);
+  function remove() {
+    if (!removing) return;
+    const message = deleteSubject(removing.id);
+    if (message) setDialogError(message);
+    else setRemoving(null);
   }
 
   return (
-    <section className="page-flow" aria-labelledby="subjects-heading">
-      <header className="subjects-page__header">
-        <h2 id="subjects-heading">Направления обучения</h2>
-        <button
-          className="subject-button subject-button--primary"
-          type="button"
-          onClick={() => setForm({ mode: "create" })}
-        >
-          <span className="subject-button__plus" aria-hidden="true">+</span>
-          Добавить
-        </button>
-      </header>
-      <CurriculumLinks />
-      {(form?.mode === "create" || editingSubject) && (
-        <SubjectForm
-          key={editingSubject?.id ?? "create"}
-          subject={editingSubject}
-          onSubmit={handleSave}
-          onCancel={() => setForm(null)}
-        />
-      )}
-      <SubjectList
-        subjects={subjects}
-        statisticsBySubject={statisticsBySubject}
-        actions={{
-          onEdit: (subjectId) => setForm({ mode: "edit", subjectId }),
-          onToggle: handleToggleSubject,
-          onDelete: handleDeleteSubject,
-        }}
-      />
-    </section>
+    <div className="page-flow">
+      <h1>Направления</h1>
+      <form className="page-panel inline-form" onSubmit={add}>
+        <label className="subject-form__field grow">Название направления
+          <input name="title" required placeholder="Например, математика" />
+        </label>
+        <button className="subject-button subject-button--primary"><Plus aria-hidden="true" /> Добавить</button>
+      </form>
+      {error && <p className="subject-form__error" role="alert">{error}</p>}
+      {!subjects.length && <p className="page-panel muted">Здесь появятся ваши направления.</p>}
+      <ul className="record-list">
+        {subjects.map((subject) => (
+          <li key={subject.id} className="subject-card">
+            <div className="section-heading">
+              <h2><SubjectName subject={subject} /></h2>
+              <span className="status-pill" data-active={subject.isActive}>{subject.isActive ? "Активно" : "На паузе"}</span>
+            </div>
+            <div className="subject-card__meta">
+              <span>{priorityLabels[subject.priority]} приоритет</span>
+              <span>{formatStudyTime(weekly.get(subject.id) ?? 0)} за неделю</span>
+            </div>
+            {editing === subject.id ? <SubjectEditor subject={subject} onClose={() => setEditing(null)} /> :
+              <div className="subject-form__actions">
+                <button className="subject-button" onClick={() => setEditing(subject.id)}>Изменить</button>
+                <button className="subject-button" onClick={() => setError(toggleSubject(subject.id))}>
+                  {subject.isActive ? "Приостановить" : "Активировать"}
+                </button>
+                <button className="text-button danger" onClick={() => { setDialogError(""); setRemoving(subject); }}>Удалить</button>
+              </div>}
+          </li>
+        ))}
+      </ul>
+      {archived.length > 0 && <details className="page-panel planner-options">
+        <summary>Архив направлений</summary>
+        <ul className="record-list">
+          {archived.map((subject) => <li className="section-heading archived-row" key={subject.id}>
+            <SubjectName subject={subject} /> <span className="muted">{formatStudyTime(weekly.get(subject.id) ?? 0)} за неделю</span>
+            <button className="subject-button" onClick={() => setError(toggleSubject(subject.id))}>Вернуть из архива</button>
+          </li>)}
+        </ul>
+      </details>}
+      {removing && <StudyDialog title={archiveOnDelete ? "Перенести направление в архив?" : "Удалить направление?"}
+        confirmLabel={archiveOnDelete ? "Архивировать" : "Удалить"} onCancel={() => setRemoving(null)} onConfirm={remove}>
+        <p>{archiveOnDelete ? `«${removing.title}» исчезнет из списка. История и статистика сохранятся.` : `«${removing.title}» будет удалено.`}</p>
+        {dialogError && <p className="subject-form__error" role="alert">{dialogError}</p>}
+      </StudyDialog>}
+    </div>
   );
 }
 
-export default SubjectsPage;
+function SubjectEditor({ subject, onClose }: { subject: Subject; onClose: () => void }) {
+  const [error, setError] = useState("");
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const message = editSubject(subject.id, {
+      title: String(form.get("title")), color: String(form.get("color")), priority: form.get("priority") as Priority,
+    });
+    if (message) setError(message);
+    else onClose();
+  }
+  return (
+    <form className="page-flow inline-editor" onSubmit={save}>
+      <div className="inline-form">
+        <label className="subject-form__field grow">Название <input name="title" defaultValue={subject.title} required /></label>
+        <label className="subject-form__field">Приоритет
+          <select name="priority" defaultValue={subject.priority}>{priorities.map((priority) =>
+            <option value={priority} key={priority}>{priorityLabels[priority]}</option>)}</select>
+        </label>
+        <label className="subject-form__field">Цвет <input type="color" name="color" defaultValue={subject.color} /></label>
+      </div>
+      <div className="subject-form__actions">
+        <button className="subject-button subject-button--primary">Сохранить</button>
+        <button className="subject-button" type="button" onClick={onClose}>Отмена</button>
+      </div>
+      {error && <p className="subject-form__error" role="alert">{error}</p>}
+    </form>
+  );
+}

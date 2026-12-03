@@ -1,65 +1,48 @@
 import { z } from "zod";
-import { reconcileExchanges } from "../core/assistant/exchange";
 import { getLocalDate } from "../core/planner/calendar";
-import { pauseImportedSession } from "../core/sessions";
-import { educationSchemaVersion, migrateEducationData } from "../storage/migrations";
-import type { EducationData } from "../types";
+import { pauseTimer } from "../core/sessions";
+import { migrateStudyData, studySchemaVersion } from "../storage/migrations";
+import { themeSchema } from "../storage/schema";
+import type { Theme } from "../types";
 import { downloadText } from "./download";
 
 const backupSchema = z.strictObject({
   schemaVersion: z.number().int(),
   exportedAt: z.iso.datetime({ offset: true }),
   data: z.unknown(),
+  theme: themeSchema.optional(),
 });
 
-export function getBackupFilename(date = new Date(), prefix = "study-system-backup"): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  const day = getLocalDate(date);
-  const time = `${pad(date.getHours())}${pad(date.getMinutes())}`;
-  return `${prefix}-${day}-${time}.json`;
+const maxBackupBytes = 128 * 1024 * 1024;
+
+export function checkBackupSize(bytes: number) {
+  if (bytes > maxBackupBytes) throw new Error("Размер резервной копии превышает 128 МБ.");
 }
 
-export function selectEducationData({
-  subjects, courses, modules, lessons, plannerSettings, dailyOverrides, dailyPlans,
-  studySessions, activeSession, reviewSchedules, reviewRecords,
-  lessonContents, lessonNotes, learningResources,
-  teachingInstructions, assistantExchanges,
-}: EducationData): EducationData {
-  return { subjects, courses, modules, lessons, plannerSettings, dailyOverrides, dailyPlans,
-    studySessions, activeSession, reviewSchedules, reviewRecords, lessonContents, lessonNotes, learningResources,
-    teachingInstructions, assistantExchanges };
+export function serializeBackup(data: unknown, theme: Theme, date = new Date(), schemaVersion = studySchemaVersion): string {
+  return JSON.stringify({ schemaVersion, exportedAt: date.toISOString(), data, theme }, null, 2);
 }
 
-export function serializeEducationBackup(data: EducationData, date = new Date()): string {
-  return JSON.stringify({
-    schemaVersion: educationSchemaVersion,
-    exportedAt: date.toISOString(),
-    data: selectEducationData(data),
-  }, null, 2);
-}
-
-export function parseEducationBackup(contents: string): EducationData {
+export function parseBackup(contents: string, now = new Date()) {
+  checkBackupSize(contents.length);
   let record: unknown;
   try {
     record = JSON.parse(contents);
   } catch {
     throw new Error("Файл не содержит корректный JSON.");
   }
-
-  const { schemaVersion, data, exportedAt } = backupSchema.parse(record);
-  const snapshot = migrateEducationData(data, schemaVersion);
-  const activeSession = snapshot.activeSession
-    ? pauseImportedSession(snapshot.activeSession, Date.parse(exportedAt))
-    : null;
-  const restored = { ...snapshot, activeSession };
-  return { ...restored, assistantExchanges: reconcileExchanges(restored, new Date()) };
+  const { schemaVersion, data, exportedAt, theme } = backupSchema.parse(record);
+  const snapshot = migrateStudyData(data, schemaVersion, now);
+  const activeTimer = snapshot.activeTimer ? pauseTimer(snapshot.activeTimer, Date.parse(exportedAt)) : null;
+  return { data: { ...snapshot, activeTimer }, theme, version: schemaVersion };
 }
 
-export function downloadJson(contents: string, filename: string): void {
-  downloadText(contents, filename, "application/json");
+export function downloadSnapshot(data: unknown, version: number, theme: Theme, legacy = false) {
+  const now = new Date();
+  const prefix = legacy ? "study-system-before-v6" : "study-system-backup";
+  downloadText(serializeBackup(data, theme, now, version), `${prefix}-${getLocalDate(now)}.json`, "application/json");
 }
 
-export function downloadEducationBackup(data: EducationData): void {
-  const date = new Date();
-  downloadJson(serializeEducationBackup(data, date), getBackupFilename(date));
+export function downloadRecovery(record: unknown) {
+  downloadText(JSON.stringify(record, null, 2), `study-system-recovery-${getLocalDate(new Date())}.json`, "application/json");
 }
